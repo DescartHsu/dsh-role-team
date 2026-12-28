@@ -40,7 +40,7 @@ This fork of [upstream v0.7.0](https://github.com/ZhangjiaxinGZS/dsh-role-team/t
 ![dsh-role-team multi-column federated workbench with live org tree and team panels](docs/assets/en/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.2
+dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.5
 ```
 
 > Web/Desktop profile flags, Mainland China mirror, isolated local build, and lossless `0.6.x` migration are in [Quick Start & Upgrade](#quick-start--upgrade).
@@ -270,7 +270,7 @@ npm pack
 dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.5.tgz
 ```
 
-Set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. This local build applies the folder on your next question, including chats in legacy automatic sandboxes. Start a new chat if a legacy conversation already has a different custom directory. The model receives a partial file listing and relevant text excerpts. PDF and Office documents require available document tools. Clear the field to give each new session its own folder.
+Set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. The plugin applies the folder on your next question, including chats in legacy automatic sandboxes. Start a new chat if a legacy conversation already has a different custom directory. The model receives a partial file listing and relevant text excerpts. PDF and Office documents require available document tools. Clear the field to give each new session its own folder.
 
 ### Self-study for individual roles
 

@@ -4,6 +4,17 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0-dsh04.5] - 2026-12-29
+
+### Added
+
+- Enable self-study for an individual role under Defaults. The role plans public queries, reviews its findings, and records corrections with supporting excerpts. Search and model calls may incur charges. Self-study defaults to off.
+- Adjust research topics using recent interests from individual coaching chats. Inspect and clear the preference history for each role. The planner receives categories or previously generated topics without the original questions.
+
+### Fixed
+
+- A role using an automatic training sandbox now picks up the configured folder on the next question. The model receives a limited file listing and relevant text excerpts. Existing custom workspace overrides remain intact.
+
 ## [0.7.0-dsh04.2] - 2026-12-29
 
 ### Added
