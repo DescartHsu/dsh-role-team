@@ -221,7 +221,9 @@ export default class RoleTeamService extends TypertRemoteService implements Role
         if (visible(canonical) && (await stat(canonical)).isDirectory()) return canonical
       } catch { /* Missing, unreadable, or dangling entry. */ }
     }
-    const paths = await Promise.all((this.ctx.get('workspaceRegistry')?.list() ?? []).map(ws => directory(ws.path)))
+    const registry = this.ctx.get('workspaceRegistry')
+    const paths = await Promise.all(registry?.list().map(ws =>
+      directory(registry.environments.mainDirectory(ws.defaultEnvironmentId))) ?? [])
     const workspaces = [...new Set(paths.filter((p): p is string => p !== undefined))]
     const requested = path?.trim() ? resolve(path.trim()) : workspaces[0] ?? homedir()
     let current = await directory(requested)

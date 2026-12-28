@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore, type ComponentType } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
-import type { SessionListState, SessionSearchResultItem, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionListState, SessionSearchItem, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type {
   LocaleNamespaceMap,
@@ -277,12 +277,12 @@ export function projectSessionStatuses(
 }
 
 export function projectSearchResults(
-  items: readonly SessionSearchResultItem[],
+  items: readonly SessionSearchItem[],
   index: TeamFoldingSnapshot,
-): SessionSearchResultItem[] {
+  seen = new Set<SessionId>(),
+): SessionSearchItem[] {
   if (!index.hiddenToLeader.size || !items.length) return [...items]
-  const seen = new Set<SessionId>()
-  const out: SessionSearchResultItem[] = []
+  const out: SessionSearchItem[] = []
   for (const item of items) {
     const mapped = index.hiddenToLeader.get(item.sessionId) ?? item.sessionId
     if (seen.has(mapped)) continue
@@ -503,9 +503,14 @@ export function registerSidebarTeamFolding(ctx: Context, call: Ui['call']): () =
       ) as WorkspaceBrowserProps['useSessionStatus']
 
       const searchSessions = useCallback(
-        async (query: string, signal: AbortSignal) => {
-          const result = await rawSearchSessions(query, signal)
-          return { ...result, items: projectSearchResults(result.items, snapshot) }
+        async function* (request: Parameters<typeof rawSearchSessions>[0], signal: AbortSignal) {
+          const seen = new Set<SessionId>()
+          const index = snapshot
+          for await (const frame of rawSearchSessions(request, signal)) {
+            yield frame.type === 'matches'
+              ? { ...frame, items: projectSearchResults(frame.items, index, seen) }
+              : frame
+          }
         },
         [rawSearchSessions],
       )

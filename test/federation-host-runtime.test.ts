@@ -1,3 +1,4 @@
+import { tmpdir } from 'node:os'
 import { ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
 import Schedule from '@deepseek-ai/dsh-schedule'
 import { cp, mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
@@ -156,7 +157,7 @@ async function boot(withPermissions = false, toolMode: 'native' | 'ptc' = 'nativ
     await ctx.plugin(SubprocessLocal)
     await ctx.plugin(SandboxLocal)
     await ctx.plugin(SandboxPolicy, { mode: 'workspace-write' })
-    await ctx.plugin(NodePtcRuntime, { executionMode: 'per-call' })
+    await ctx.plugin(NodePtcRuntime, { executionMode: 'persistent-in-memory' })
   }
   await ctx.plugin(Persistence, { root: join(folder, 'logs') })
   await ctx.plugin(Catalog)
@@ -208,7 +209,7 @@ async function boot(withPermissions = false, toolMode: 'native' | 'ptc' = 'nativ
   await activateRoleTeam()
 }
 beforeEach(async () => {
-  folder = await mkdtemp(join(process.cwd(), 'node_modules', '.runtime-'))
+  folder = await mkdtemp(join(tmpdir(), 'role-team-runtime-'))
   cwd = join(folder, 'project')
   await mkdir(cwd)
   await boot()
@@ -2898,8 +2899,8 @@ it.each([
   }
   const kinds = () => latest().map(m => m.source?.kind)
   expect(kinds()).toEqual(expect.arrayContaining(['team-topology', 'team-policy']))
-  ctx.on('agent/request-error', ({ failure }, next) =>
-    failure.code === 'FIXTURE_RETRY' ? Promise.resolve({ kind: 'retry' as const }) : next())
+  ctx.on('agent/request-finish', ({ reason }, next) =>
+    reason.kind === 'error' && reason.failure.code === 'FIXTURE_RETRY' ? Promise.resolve({ kind: 'retry' as const }) : next())
   const original = model.stream.bind(model)
   let overflow = true, transient = true
   const stream = vi.spyOn(model, 'stream').mockImplementation(async function* (request): AsyncIterable<StreamChunk> {

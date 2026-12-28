@@ -24,8 +24,8 @@ function hasPolicy(agent: Agent, hash: string) {
 
 // In-step retries skip pre-step. A separate notice leaves the normal policy and brief cursors intact.
 export function installRetryReminder(scope: Context, leader: Agent, currentRun: () => IndexRecord<'team_runs'> | undefined) {
-  scope.on('agent/request-error', async ({ agent, failure, signal }, next) => {
-    if (agent !== leader || failure.code !== CONTEXT_WINDOW_EXCEEDED_CODE || signal.aborted) return next()
+  scope.on('agent/request-finish', async ({ agent, reason, signal }, next) => {
+    if (agent !== leader || reason.kind !== 'error' || reason.failure.code !== CONTEXT_WINDOW_EXCEEDED_CODE || signal.aborted) return next()
     const run = currentRun()
     if (!run || (run.leaderPolicy?.mode ?? 'delegate') !== 'delegate') return next()
     const policy = policyNotice(run, null)?.source

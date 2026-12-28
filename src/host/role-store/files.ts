@@ -34,6 +34,12 @@ export async function readFileText(path: string) {
   try {
     const stat = await handle.stat()
     if (!stat.isFile() || stat.nlink !== 1) throw new Error('Expected a regular, unshared file: ' + path)
+    // Windows lacks O_NOFOLLOW. Confirm the directory entry identifies the opened file.
+    if (!constants.O_NOFOLLOW) {
+      const entry = await lstat(path)
+      if (!entry.isFile() || entry.dev !== stat.dev || entry.ino !== stat.ino)
+        throw new Error('Refusing link or replaced file: ' + path)
+    }
     const bytes = await handle.readFile()
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
     return { text, hash: digest(text) }

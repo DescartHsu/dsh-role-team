@@ -275,11 +275,11 @@ export class NativeTeam {
     for (const id of all) {
       const sid = id as SessionId
       for (const workspace of this.ctx.workspaceRegistry.list()) {
-        if ((workspaceCwd && workspace.path === workspaceCwd) || workspace.sessionIds.includes(sid)) {
+        if ((workspaceCwd && this.ctx.workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId) === workspaceCwd) || workspace.sessionIds.includes(sid)) {
           try {
             await workspace.detachSession(sid)
           } catch (error) {
-            this.ctx.logger.warn(`Could not detach session ${id} from workspace ${workspace.path}: ${String(error)}`)
+            this.ctx.logger.warn(`Could not detach session ${id} from workspace ${workspace.id}: ${String(error)}`)
           }
         }
       }

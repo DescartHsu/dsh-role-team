@@ -2,7 +2,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import type { SessionListState, SessionSearchResultItem, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionListState, SessionSearchItem, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
@@ -203,7 +203,7 @@ describe('sidebar team folding projections', () => {
       { sessionId: sid('rt-root-coder'), snippet: 'coder hit' },
       { sessionId: sid('rt-root-ui'), snippet: 'ui hit' },
       { sessionId: sid('ordinary-chat'), snippet: 'ordinary hit' },
-    ] as unknown as SessionSearchResultItem[]
+    ] as unknown as SessionSearchItem[]
 
     const projected = projectSearchResults(hits, index)
     expect(projected.map((h) => h.sessionId)).toEqual([sid('rt-root-leader'), sid('ordinary-chat')])

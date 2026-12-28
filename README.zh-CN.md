@@ -16,7 +16,7 @@
   </p>
   <p>
     <a href="https://www.npmjs.com/package/dsh-role-team"><img src="https://img.shields.io/npm/v/dsh-role-team?style=flat-square&amp;color=4b6fff&amp;label=npm" alt="npm 版本" /></a>
-    <img src="https://img.shields.io/badge/DSH-0.3.x-4D6BFE?style=flat-square" alt="DeepSeek Harness 兼容版本" />
+    <img src="https://img.shields.io/badge/DSH-0.4.0-rc.1-4D6BFE?style=flat-square" alt="DeepSeek Harness 兼容版本" />
     <img src="https://img.shields.io/badge/tests-1%2C279%20passing-10b981?style=flat-square" alt="1,279 项自动化测试通过" />
     <a href="https://github.com/ZhangjiaxinGZS/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/ZhangjiaxinGZS/dsh-role-team?style=flat-square" alt="GitHub Stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangjiaxinGZS/dsh-role-team?style=flat-square&amp;label=%E8%AE%B8%E5%8F%AF" alt="MIT 许可证" /></a>
@@ -35,8 +35,10 @@
 ![dsh-role-team 多栏联邦团队工作台：同屏并行推进多层组织、实时成员结构与四标签团队面板](docs/assets/zh/workbench.png)
 
 ```sh
-# 10 秒装进 DeepSeek Harness（0.3.x），零外部依赖、零向量库
-dsh plugin add dsh-role-team
+# 从本 Fork 构建桌面插件
+npm ci
+npm pack
+dsh plugin --profile desktop add ./dsh-role-team-0.7.0-dsh04.1.tgz
 ```
 
 > 中国大陆加速镜像、Web / Desktop 分端安装、本地源码隔离试跑及 `0.6.x` 一键迁移，见文末 [快速开始与升级迁移](#快速开始与升级迁移)。
@@ -277,21 +279,13 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 
 ## 快速开始与升级迁移
 
-- **环境要求**：**DeepSeek Harness `0.3.x`**（`^0.3.0-0`，已在 `0.3.0-rc.2`–`0.3.0-rc.4` 全量验通）与 Node.js `^24.22.3 || >=26.13.1`。若仍停留在 DSH `0.2.2-rc.5`，请安装 [`v0.5.4`](https://github.com/ZhangjiaxinGZS/dsh-role-team/releases/tag/v0.5.4)。
+- DeepSeek Harness `0.4.0-rc.1` · Node.js `^24.22.3 || >=26.13.1`
 
 ```sh
-# 安装到当前默认配置
-dsh plugin add dsh-role-team
-
-# 或分别指定 Web / Desktop 配置
-dsh plugin --profile web add dsh-role-team
-dsh plugin --profile desktop add dsh-role-team
-
-# 中国大陆 npm 镜像加速
-npm_config_registry=https://registry.npmmirror.com dsh plugin add dsh-role-team
+npm ci
+npm pack
+dsh plugin --profile desktop add ./dsh-role-team-0.7.0-dsh04.1.tgz
 ```
-
-> **DSH 桌面端可视化安装**：侧栏打开 **插件 → 添加插件**，输入 `dsh-role-team` 即可安装（中国大陆用户可直接在安装源中选择「中国大陆镜像源」`registry.npmmirror.com`；桌面端与 Web 端各自使用独立 profile）。
 
 <details>
 <summary>从本地源码隔离构建并试跑（零触碰你现有的 ~/.dsh）</summary>

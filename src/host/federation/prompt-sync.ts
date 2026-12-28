@@ -752,8 +752,8 @@ export async function installFederatedPrompt(agent: Agent, runId: string, seatId
   // A context-overflow retry skips pre-step. Restore a small cue only if the
   // compactor actually displaced seat context. The next normal step
   // still owns full policy, neighborhood and document synchronization.
-  scope.on('agent/request-error', async ({ agent: caller, failure, signal }, next) => {
-    if (caller !== agent || signal.aborted || failure.code !== CONTEXT_WINDOW_EXCEEDED_CODE) return next()
+  scope.on('agent/request-finish', async ({ agent: caller, reason, signal }, next) => {
+    if (caller !== agent || signal.aborted || reason.kind !== 'error' || reason.failure.code !== CONTEXT_WINDOW_EXCEEDED_CODE) return next()
     const before = journal.retryContext
     const generation = agent.session.surface.replaceGeneration
     const action = await next()

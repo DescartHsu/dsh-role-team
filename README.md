@@ -16,7 +16,7 @@
   </p>
   <p>
     <a href="https://www.npmjs.com/package/dsh-role-team"><img src="https://img.shields.io/npm/v/dsh-role-team?style=flat-square&amp;color=4b6fff" alt="npm version" /></a>
-    <img src="https://img.shields.io/badge/DSH-0.3.x-4D6BFE?style=flat-square" alt="DeepSeek Harness compatibility" />
+    <img src="https://img.shields.io/badge/DSH-0.4.0-rc.1-4D6BFE?style=flat-square" alt="DeepSeek Harness compatibility" />
     <img src="https://img.shields.io/badge/tests-1%2C279%20passing-10b981?style=flat-square" alt="1,279 passing unit tests" />
     <a href="https://github.com/ZhangjiaxinGZS/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/ZhangjiaxinGZS/dsh-role-team?style=flat-square" alt="GitHub stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangjiaxinGZS/dsh-role-team?style=flat-square" alt="MIT License" /></a>
@@ -39,8 +39,10 @@
 ![dsh-role-team multi-column federated workbench with live org tree and team panels](docs/assets/en/workbench.png)
 
 ```sh
-# Install into DeepSeek Harness (0.3.x) in 10 seconds — zero parallel runtimes, zero vector DBs
-dsh plugin add dsh-role-team
+# Build the desktop plugin from this fork
+npm ci
+npm pack
+dsh plugin --profile desktop add ./dsh-role-team-0.7.0-dsh04.1.tgz
 ```
 
 > Web/Desktop profile flags, Mainland China mirror, isolated local build, and lossless `0.6.x` migration are in [Quick Start & Upgrade](#quick-start--upgrade).
@@ -262,21 +264,13 @@ There is no universal topology (forcing 3 layers onto 12 independent tasks slowe
 
 ## Quick Start & Upgrade
 
-- **Requirements**: **DeepSeek Harness `0.3.x`** (`^0.3.0-0`, verified across `0.3.0-rc.2`–`0.3.0-rc.4`) and Node.js `^24.22.3 || >=26.13.1`. On DSH `0.2.2-rc.5`, stay on [`v0.5.4`](https://github.com/ZhangjiaxinGZS/dsh-role-team/releases/tag/v0.5.4).
+- DeepSeek Harness `0.4.0-rc.1` · Node.js `^24.22.3 || >=26.13.1`
 
 ```sh
-# Install into your active DSH profile
-dsh plugin add dsh-role-team
-
-# Or target Web / Desktop profiles explicitly
-dsh plugin --profile web add dsh-role-team
-dsh plugin --profile desktop add dsh-role-team
-
-# Mainland China registry mirror
-npm_config_registry=https://registry.npmmirror.com dsh plugin add dsh-role-team
+npm ci
+npm pack
+dsh plugin --profile desktop add ./dsh-role-team-0.7.0-dsh04.1.tgz
 ```
-
-> **DSH Desktop UI install**: Open **Plugins → Add plugin**, enter `dsh-role-team`, and confirm (users in Mainland China can switch the registry source to `registry.npmmirror.com`; Desktop and Web maintain separate profiles).
 
 <details>
 <summary>Build and test from a local checkout (isolated loopback profile, zero touch to ~/.dsh)</summary>

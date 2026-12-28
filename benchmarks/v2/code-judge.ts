@@ -7,7 +7,7 @@ import ts from 'typescript'
 import { projectSources, type Project } from './engineering.ts'
 const require = createRequire(import.meta.url)
 const cli = require.resolve('vitest/package.json').replace(/package\.json$/, 'vitest.mjs')
-const modules = require.resolve('typescript/package.json').split('/typescript/package.json')[0]
+const modules = dirname(dirname(require.resolve('typescript/package.json')))
 
 // Only declared submission modules enter the compiler. Project configs, plugins,
 // package scripts and test files supplied by the participant are never loaded.
@@ -44,7 +44,7 @@ export async function gradeProject(
       noEmitOnError: true,
     }
     const allowed = new Set(names.map((n) => join(src, n)))
-    const lib = dirname(ts.getDefaultLibFilePath(opts))
+    const lib = dirname(resolve(ts.getDefaultLibFilePath(opts)))
     const permitted = (name: string) =>
       allowed.has(resolve(name)) ||
       (dirname(resolve(name)) === lib && /^lib[.\w-]*\.d\.ts$/.test(basename(name)))
@@ -54,7 +54,7 @@ export async function gradeProject(
     host.fileExists = (name) => permitted(name) && exists(name)
     const program = ts.createProgram([...allowed], opts, host)
     if (
-      program.getSourceFiles().some((f) => !allowed.has(f.fileName) && !program.isSourceFileDefaultLibrary(f))
+      program.getSourceFiles().some((f) => !allowed.has(resolve(f.fileName)) && !program.isSourceFileDefaultLibrary(f))
     )
       return checks
     if (ts.getPreEmitDiagnostics(program).length || program.emit().emitSkipped) return checks

@@ -87,7 +87,7 @@ async function host(mode: 'native' | 'ptc' = 'native') {
   if (mode === 'ptc') {
     await ctx.plugin(SubprocessLocal); await ctx.plugin(SandboxLocal)
     await ctx.plugin(SandboxPolicy, { mode: 'workspace-write' })
-    await ctx.plugin(NodePtcRuntime, { executionMode: 'per-call' })
+    await ctx.plugin(NodePtcRuntime, { executionMode: 'persistent-in-memory' })
   }
   await ctx.plugin(LocalQuery)
   const harness = await mountAgentLoopTestHarness(ctx)

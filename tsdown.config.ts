@@ -15,7 +15,7 @@ export default defineConfig([
       {
         name: 'lower-standard-remote-decorators',
         transform(source, id) {
-          if (!id.endsWith('/src/host/index.ts')) return
+          if (!id.replaceAll('\\', '/').endsWith('/src/host/index.ts')) return
           return ts.transpileModule(source, {
             compilerOptions: {
               target: ts.ScriptTarget.ES2022,
