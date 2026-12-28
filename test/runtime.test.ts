@@ -2,6 +2,7 @@ import { tmpdir } from 'node:os'
 import { once } from 'node:events'
 import { spawn } from 'node:child_process'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
+import WebRuntime from '@deepseek-ai/dsh-web'
 import Schedule from '@deepseek-ai/dsh-schedule'
 import * as ScheduleTools from '@deepseek-ai/dsh-tool-schedule'
 import NodePtcRuntime from '@deepseek-ai/dsh-ptc-runtime-node'
@@ -643,6 +644,99 @@ it('keeps a per-role workspace across restarts, overrides and fresh training ses
   expect(await updateWorkspace()).toMatchObject({ ok: true })
   expect(dirname(await sessionCwd((await fresh()).sessionId)))
     .toBe(join(await realpath(folder), 'roles.training-sandboxes', id))
+})
+
+it('runs opt-in self-study on idle, reviews, corrects and recalls only public notes across restarts', async () => {
+  await ctx.plugin(WebRuntime)
+  const topic = 'Public product R1'
+  const sources = [
+    { url: 'https://vendor.test/manual', snippet: 'Product R1 has two belts' },
+    { url: 'https://docs.example.com/test', snippet: 'Two belts on R1' },
+  ]
+  const search = vi.fn(async () => ({ sources, truncated: false }))
+  ctx.web.registerSearchProvider({ id: 'demo', available: () => true, search })
+  const ref = { roleId }
+  const study = service['runtime'].study
+  expect(await service.studyStatus(ref)).toMatchObject({ enabled: false, notes: [] })
+  expect(await service.studyNow(ref)).toBe(false)
+  await service.configureStudy({ ...ref, enabled: true })
+  expect(await study.tick()).toBe(false)
+  expect(search).not.toHaveBeenCalled()
+  study['idleSince'] -= 601_000
+  const reply = (decision: string, fact: string) => JSON.stringify({
+    decision, fact, evidence: sources.map((s, index) => ({ index, quote: s.snippet })),
+  })
+  const planned: GenerateOptions[] = []
+  let review = reply('learn', 'R1 has two belts')
+  model.pause = async request => {
+    if (request.system?.includes('Propose 3')) {
+      planned.push(request)
+      model.reply = JSON.stringify({ topics: [topic, 'secret token', 'demo@example.com'] })
+    } else model.reply = review
+  }
+  expect(await study.tick()).toBe(true)
+  expect(await service.studyStatus(ref)).toMatchObject({ outcome: 'learned', notes: [{ fact: 'R1 has two belts' }] })
+  expect((await service.studyStatus(ref)).topics).toEqual([topic])
+  expect(planned).toHaveLength(1)
+  expect(JSON.stringify(planned[0].messages)).toContain('Reviewer')
+  expect(search).toHaveBeenCalledWith(expect.objectContaining({ query: topic }), expect.any(AbortSignal))
+  expect(JSON.stringify(model.requests.at(-1)?.messages)).not.toContain('rule-one')
+  expect(model.requests.at(-1)?.tools?.length ?? 0).toBe(0)
+  expect(await study.tick()).toBe(false)
+  const again = async () => {
+    await service.index.study.update(roleId, row => ({ ...row, lastAt: 0 }))
+    expect(await service.studyNow(ref)).toBe(true)
+    return service.studyStatus(ref)
+  }
+  review = reply('confirm', 'R1 has two belts')
+  expect(await again()).toMatchObject({ outcome: 'reviewed' })
+  sources[0].snippet = 'R1 has three belts'
+  sources[1].snippet = 'Three belts for R1'
+  review = reply('correct', 'R1 has three belts')
+  expect(await again()).toMatchObject({ outcome: 'corrected', notes: [{ previous: { fact: 'R1 has two belts' } }] })
+  expect((await service.readDocument(ref))?.text).toBe(role('rule-one'))
+  sources[0].snippet = 'R1 has a new housing'
+  review = JSON.stringify({ decision: 'learn', fact: 'R1 has a new housing', evidence: [{ index: 0, quote: sources[0].snippet }] })
+  expect((await again()).notes).toHaveLength(2)
+  await ctx.fiber.dispose()
+  await boot()
+  expect(await service.studyNow(ref)).toBe(false)
+  expect((await service.studyStatus({ roleId: 'other' })).notes).toEqual([])
+  const { sessionId } = await service.openTraining(ref)
+  await prompt(sessionId, 'R1')
+  const recalled = () => JSON.stringify(request(sessionId).messages.findLast(m => m.source?.kind === 'team-training-study'))
+  expect(recalled()).toContain('R1 has three belts')
+  expect(recalled()).not.toContain('R1 has two belts')
+  await service.configureStudy({ ...ref, enabled: false })
+  const fresh = await service.createTraining({ roleId, mode: 'coach' })
+  await prompt(fresh.sessionId, 'R1')
+  expect(JSON.stringify(request(fresh.sessionId).messages)).not.toContain('R1 has three belts')
+})
+
+it('self-study stops on activity, does not commit late results, and diagnoses missing search', async () => {
+  const ref = { roleId }
+  await service.configureStudy({ roleId, enabled: true })
+  await service.studyNow(ref)
+  expect(await service.studyStatus(ref)).toMatchObject({ outcome: 'noWeb' })
+  await service.index.study.update(roleId, r => ({ ...r, lastAt: 0 }))
+  await ctx.plugin(WebRuntime)
+  const started = Promise.withResolvers<AbortSignal>()
+  ctx.web.registerSearchProvider({ id: 'demo', available: () => true, search: async (_, signal) => {
+    started.resolve(signal!)
+    await new Promise(resolve => signal!.addEventListener('abort', resolve))
+    return { sources: [], truncated: false }
+  } })
+  model.reply = JSON.stringify({ topics: ['Product'] })
+  const running = service.studyNow(ref)
+  const signal = await started.promise
+  expect(await service.studyNow(ref)).toBe(false)
+  service['runtime'].study.activity()
+  await running
+  expect(signal.aborted).toBe(true)
+  expect(await service.studyStatus(ref)).toMatchObject({ notes: [], outcome: 'interrupted' })
+  const file = await service.readDocument(ref)
+  await service.deleteRole({ roleId, expectedHash: file!.hash })
+  expect(service.index.study.get(roleId)).toBeUndefined()
 })
 
 it('moves a legacy training sandbox on the next question and supplies actual local evidence', async () => {

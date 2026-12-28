@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { studyRecord } from './study.js'
 import type { RuntimeRpc } from './runtime.js'
 export type { Input, RuntimeRpc } from './runtime.js'
 
@@ -122,6 +123,7 @@ export const leaderPolicy = z.strictObject({
 export type LeaderPolicy = z.infer<typeof leaderPolicy>
 export const indexRecords = {
   team_schedules: z.strictObject({ runId: key, scheduleId: key }),
+  role_study: studyRecord.extend({ roleId: fileId }),
   role_models: z.strictObject({ roleId: fileId, selection: modelChoice }),
   team_runs: z.strictObject({
     runId: key,

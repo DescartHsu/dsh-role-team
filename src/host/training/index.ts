@@ -12,6 +12,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { fileId, roleMeta, memoryMeta, memoryWriteFields, type EditResult, type IndexRecord } from '../../shared/index.js'
 import { roleExperienceSkillName } from '../../shared/role-delta.js'
 import type { Input } from '../../shared/runtime.js'
+import { installStudyRecall } from './study.js'
 import { installTrainingWorkspace } from './workspace.js'
 import { coachingGuidance } from './write-boundary.js'
 import { RoleStore } from '../role-store/index.js'
@@ -84,7 +85,10 @@ export class TrainingRuntime {
   }
   async deleteRole(request: Input<'deleteRole'>) {
     const result = await this.roles.retireRole(request, this.current(request.roleId).length > 0)
-    if (result.ok) await this.endRoleTraining(request.roleId)
+    if (result.ok) {
+      if (this.index.study.get(request.roleId)) await this.index.study.delete(request.roleId)
+      await this.endRoleTraining(request.roleId)
+    }
     return result
   }
   async listTrainings(roleId?: string) {
@@ -233,6 +237,7 @@ export class TrainingRuntime {
     return { id: ref.memoryId, receipt }
   }
   async install(agent: Agent, row: Training, team: TeamRuntime, scope: Context = agent.ctx) {
+    installStudyRecall(scope, agent, row.roleId, this.index, row.locale === 'en')
     installTrainingWorkspace(scope, agent, row, this.roles.root, () =>
       this.roles.published(row.roleId)?.role.meta.defaultWorkspaceCwd)
     const ref = { roleId: row.roleId }

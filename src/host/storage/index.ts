@@ -7,6 +7,7 @@ export const teamDomain = defineDomain({
   version: 1,
   tables: {
     team_schedules: domainTable(indexRecords.team_schedules),
+    role_study: domainTable(indexRecords.role_study),
     role_models: domainTable(indexRecords.role_models),
     team_runs: domainTable(indexRecords.team_runs),
     team_seats: domainTable(indexRecords.team_seats),
@@ -45,6 +46,7 @@ export function repository(domain: Domain<typeof teamDomain>) {
   const runs = records(domain.table('team_runs'), indexRecords.team_runs, r => r.runId)
   return {
     schedules: records(domain.table('team_schedules'), indexRecords.team_schedules, r => r.scheduleId),
+    study: records(domain.table('role_study'), indexRecords.role_study, r => r.roleId),
     models: records(domain.table('role_models'), indexRecords.role_models, (r) => r.roleId),
     runs: { ...runs, update: (key: string, change: Parameters<typeof runs.update>[1]) =>
       runs.update(key, row => ({ ...change(row), updatedAt: new Date().toISOString() })) },

@@ -9,6 +9,7 @@ import {
 } from '../../shared/index.js'
 import { serializeMarkdown } from '../../shared/markdown.js'
 import { Modal, Notice, PathInput, useAction, useLoad, useUi, type Labels } from '../ui.js'
+import { StudyPanel } from './StudyPanel.js'
 import type { Departure, ProfileGuard } from './DocumentEditor.js'
 
 type ModelEntry = {
@@ -442,6 +443,7 @@ export function RoleDefaultsPanel({
           {t('save')}
         </button>
       </footer>
+      {file && <StudyPanel key={roleId} roleId={roleId} />}
     </section>
   )
 }

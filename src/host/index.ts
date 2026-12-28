@@ -204,6 +204,7 @@ export default class RoleTeamService extends TypertRemoteService implements Role
         await this.roles.rescan()
         await runtime.reattachLive()
         await fed.reattachLive()
+        runtime.study.start()
         attachDshGo(host, runtime)
       },
     )
@@ -604,6 +605,19 @@ export default class RoleTeamService extends TypertRemoteService implements Role
       .sort((a, b) => a.generation - b.generation)
   }
 
+  @Remote async studyStatus(input: Input<'studyStatus'>) {
+    const { roleId } = runtimeMethods.studyStatus[0].parse(input)
+    return (await this.readyRuntime()).study.status(roleId)
+  }
+  @Remote async configureStudy(input: Input<'configureStudy'>) {
+    const config = runtimeMethods.configureStudy[0].parse(input)
+    const runtime = await this.readyRuntime()
+    return runtime.ordered('training/' + config.roleId, () => runtime.study.configure(config))
+  }
+  @Remote async studyNow(input: Input<'studyNow'>) {
+    const { roleId } = runtimeMethods.studyNow[0].parse(input)
+    return (await this.readyRuntime()).study.tick(roleId)
+  }
   @Remote async rememberExperience({ roleId, body, title, when }: Input<'rememberExperience'>) {
     return (await this.readyRuntime()).training.rememberExperience(roleId, body, title, when)
   }

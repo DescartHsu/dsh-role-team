@@ -267,10 +267,20 @@ There is no universal topology (forcing 3 layers onto 12 independent tasks slowe
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.3.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.4.tgz
 ```
 
 Set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. This local build applies the folder on your next question, including chats in legacy automatic sandboxes. Start a new chat if a legacy conversation already has a different custom directory. The model receives a partial file listing and relevant text excerpts. PDF and Office documents require available document tools. Clear the field to give each new session its own folder.
+
+### Self-study for individual roles
+
+Check **Self-study** under **Defaults** for any individual role. The switch saves immediately and defaults to off. No team or manual topic entry is needed. **Study now** starts a manual pass with a one-minute cooldown.
+
+- While DSH is running, the host checks once a minute for ten minutes of agent inactivity. Automatic passes are at least six hours apart per role. One runs at a time. Agent activity interrupts research. Requests already issued may still incur charges.
+- The model plans public queries from the role name and summary or the first 600 characters of role instructions if there is no summary. Filters reject common paths, contact details and secret formats but cannot identify every confidential detail. Leave this off for sensitive roles. Planning does not read conversations, manual memories or workspace files.
+- Each pass searches one topic through DSH and checks up to eight search excerpts using the role’s default model, saved selection or host default. Background search credentials are required. Search and model calls can incur charges. Topics expand every three rounds up to eight, and are replanned when the role description changes.
+- Each topic rotates through discovery and two review passes. At four notes per topic, reviews continue in rotation. A correction requires matching excerpts from two distinct sites. Disputed notes are withheld. Expand a note for sources and its previous finding. Verify product decisions against primary manuals.
+- Up to 32 notes persist in DSH storage per role. Each individual coaching prompt can use up to four notes from active topics. Self-study leaves role instructions, manual lessons and workspace files untouched. Switching off keeps notes and stops searches and new recall. Prior chat history remains.
 
 <details>
 <summary>Build and test from a local checkout (isolated loopback profile, zero touch to ~/.dsh)</summary>

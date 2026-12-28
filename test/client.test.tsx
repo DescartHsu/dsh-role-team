@@ -3042,6 +3042,34 @@ it('lets users configure default model and default permission when creating a ro
   )
 })
 
+it('enables self-study without asking for topics and pauses independently of the role document', async () => {
+  let settings = { enabled: false, topics: [] as string[] }
+  const call = vi.fn(async (method: string, input?: typeof settings) => {
+    if (method === 'readDocument') return { text: serializeMarkdown({ id: 'author', name: 'Author' }, 'Original'), hash: 'a'.repeat(64) }
+    if (method === 'studyStatus') return { ...settings, notes: [], running: false }
+    if (method === 'configureStudy') { settings = { ...settings, enabled: input!.enabled }; return true }
+    if (method === 'studyNow') return false
+    return []
+  })
+  const h = harness(call)
+  h.mount(<Documents roleId="author" revision={1} changed={() => {}} />)
+  await screen.findByText('Original')
+  fireEvent.click(screen.getByRole('tab', { name: en.ui.defaultsTab }))
+  const toggle = await screen.findByRole<HTMLInputElement>('checkbox', { name: en.ui.studyTitle })
+  expect(toggle.checked).toBe(false)
+  expect(toggle.disabled).toBe(false)
+  expect(screen.queryByLabelText(en.ui.studyTopics)).toBeNull()
+  fireEvent.click(toggle)
+  await waitFor(() => expect(toggle.checked).toBe(true))
+  expect(call).toHaveBeenCalledWith('configureStudy', { roleId: 'author', enabled: true })
+  fireEvent.click(screen.getByRole('button', { name: en.ui.studyStart }))
+  await screen.findByText(en.ui.studyWait)
+  fireEvent.click(toggle)
+  await waitFor(() => expect(toggle.checked).toBe(false))
+  expect(settings.enabled).toBe(false)
+  expect(call.mock.calls.some(([method]) => method === 'saveDocument')).toBe(false)
+})
+
 it('selects, saves and clears a training folder without pinning host defaults', async () => {
   let text = serializeMarkdown({ id: 'author', name: 'Author' }, 'Original')
   let revision = 1
