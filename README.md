@@ -17,7 +17,7 @@
   <p>
     <a href="https://www.npmjs.com/package/@descart/dsh-role-team"><img src="https://img.shields.io/npm/v/@descart/dsh-role-team?style=flat-square&amp;color=4b6fff" alt="npm version" /></a>
     <img src="https://img.shields.io/badge/DSH-0.4.0-rc.1-4D6BFE?style=flat-square" alt="DeepSeek Harness compatibility" />
-    <img src="https://img.shields.io/badge/tests-1%2C276%20passing-10b981?style=flat-square" alt="1,276 passing unit tests" />
+    <img src="https://img.shields.io/badge/tests-1%2C279%20passing-10b981?style=flat-square" alt="1,279 passing unit tests" />
     <a href="https://github.com/DescartHsu/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/DescartHsu/dsh-role-team?style=flat-square" alt="GitHub stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangjiaxinGZS/dsh-role-team?style=flat-square" alt="MIT License" /></a>
     <!-- Uncomment after awesome-dsh-plugin PR is merged:
@@ -40,7 +40,7 @@ This fork of [upstream v0.7.0](https://github.com/ZhangjiaxinGZS/dsh-role-team/t
 ![dsh-role-team multi-column federated workbench with live org tree and team panels](docs/assets/en/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.1
+dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.2
 ```
 
 > Web/Desktop profile flags, Mainland China mirror, isolated local build, and lossless `0.6.x` migration are in [Quick Start & Upgrade](#quick-start--upgrade).
@@ -205,7 +205,7 @@ Each of the 7 mechanisms below was engineered from real failure modes surfaced d
 
 ## Benchmarks & Honest Scope
 
-All numbers below come from isolated-host runs with deterministic external graders and independent re-judging (`0` cherry-picking), backed by **1,276** passing automated tests with **3** skipped (37 test files). Raw ledgers, failure breakdowns, and reproduction scripts live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+All numbers below come from isolated-host runs with deterministic external graders and independent re-judging (`0` cherry-picking), backed by **1,279** passing automated tests with **3** skipped (37 test files). Raw ledgers, failure breakdowns, and reproduction scripts live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
 ### A. Multi-Layer Topology Scaling
 
@@ -270,7 +270,7 @@ npm pack
 dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.2.tgz
 ```
 
-In the local build below, set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. Start a new chat to use it. Existing chats keep their original directory. Clear the field to give each new session its own folder.
+Set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. Start a new chat to use it. Existing chats keep their original directory. Clear the field to give each new session its own folder.
 
 <details>
 <summary>Build and test from a local checkout (isolated loopback profile, zero touch to ~/.dsh)</summary>

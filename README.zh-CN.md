@@ -17,7 +17,7 @@
   <p>
     <a href="https://www.npmjs.com/package/@descart/dsh-role-team"><img src="https://img.shields.io/npm/v/@descart/dsh-role-team?style=flat-square&amp;color=4b6fff&amp;label=npm" alt="npm 版本" /></a>
     <img src="https://img.shields.io/badge/DSH-0.4.0-rc.1-4D6BFE?style=flat-square" alt="DeepSeek Harness 兼容版本" />
-    <img src="https://img.shields.io/badge/tests-1%2C276%20passing-10b981?style=flat-square" alt="1,276 项自动化测试通过" />
+    <img src="https://img.shields.io/badge/tests-1%2C279%20passing-10b981?style=flat-square" alt="1,279 项自动化测试通过" />
     <a href="https://github.com/DescartHsu/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/DescartHsu/dsh-role-team?style=flat-square" alt="GitHub Stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangjiaxinGZS/dsh-role-team?style=flat-square&amp;label=%E8%AE%B8%E5%8F%AF" alt="MIT 许可证" /></a>
     <!-- awesome-dsh-plugin PR 合并后取消注释：
@@ -36,7 +36,7 @@
 ![dsh-role-team 多栏联邦团队工作台：同屏并行推进多层组织、实时成员结构与四标签团队面板](docs/assets/zh/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.1
+dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.2
 ```
 
 > 中国大陆加速镜像、Web / Desktop 分端安装、本地源码隔离试跑及 `0.6.x` 一键迁移，见文末 [快速开始与升级迁移](#快速开始与升级迁移)。
@@ -216,7 +216,7 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 
 ## 双判实测与诚实适用边界
 
-全部数据均产自隔离真实 DeepSeek Harness 宿主、外部确定性评测器与独立复核（零挑样本），并配有 自动化测试结果（**1,276 项通过，3 项跳过**）（37 个测试文件）。完整原始账本、失败样本与复现脚本见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
+全部数据均产自隔离真实 DeepSeek Harness 宿主、外部确定性评测器与独立复核（零挑样本）。本版本共运行 37 个测试文件，**1,279 项通过，3 项跳过**。完整原始账本、失败样本与复现脚本见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
 
 <p align="center">
   <img src="docs/articles/assets/fig9-layers-contrast.png" alt="单人 vs 2 层 vs 3 层 vs 4 层在 Jinja 851 与 Cookiecutter 367 上的实测对比" width="88%" />
@@ -285,7 +285,7 @@ npm pack
 dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.2.tgz
 ```
 
-下面的本地构建版支持单角色固定目录。新建角色时或在「角色设定 → 默认配置」中设置「培养工作目录」，选择角色库以外的已有文件夹。保存后点击「新对话」即可使用。已有对话保留原目录。清空设置后，每次新建对话会分配独立目录。
+新建角色时或在「角色设定 → 默认配置」中设置「培养工作目录」，选择角色库以外的已有文件夹。保存后点击「新对话」即可使用。已有对话保留原目录。清空设置后，每次新建对话会分配独立目录。
 
 <details>
 <summary>从本地源码隔离构建并试跑（零触碰你现有的 ~/.dsh）</summary>

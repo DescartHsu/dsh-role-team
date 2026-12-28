@@ -4,6 +4,13 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0-dsh04.2] - 2026-12-29
+
+### Added
+
+- Set a persistent training workspace for each role at creation or under Defaults. New chats reuse that folder without requiring a team. Existing chats keep their original working directory.
+- Clear the setting to restore per-session folders. The host validates the directory before saving a new path and again when starting a chat.
+
 ## [0.7.0] - 2026-12-23
 
 First stable `0.7.x` release, graduating the federated multi-root multi-agent runtime, pure-async host kernel (`stagedReports`, `pendingSchedules`, `QuestionCoalescer`, `interruptEpoch`), live `ctx.jobs` & private subagent activity awareness, anti-split-brain arbitrary-layer intervention, localized locks, and DSH Go / mobile workbench from `0.7.0-rc.1`–`0.7.0-rc.2`.
