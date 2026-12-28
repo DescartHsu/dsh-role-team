@@ -267,10 +267,10 @@ There is no universal topology (forcing 3 layers onto 12 independent tasks slowe
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.2.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.3.tgz
 ```
 
-Set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. Start a new chat to use it. Existing chats keep their original directory. Clear the field to give each new session its own folder.
+Set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. This local build applies the folder on your next question, including chats in legacy automatic sandboxes. Start a new chat if a legacy conversation already has a different custom directory. The model receives a partial file listing and relevant text excerpts. PDF and Office documents require available document tools. Clear the field to give each new session its own folder.
 
 <details>
 <summary>Build and test from a local checkout (isolated loopback profile, zero touch to ~/.dsh)</summary>

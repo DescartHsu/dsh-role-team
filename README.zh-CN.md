@@ -282,10 +282,10 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.2.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.3.tgz
 ```
 
-新建角色时或在「角色设定 → 默认配置」中设置「培养工作目录」，选择角色库以外的已有文件夹。保存后点击「新对话」即可使用。已有对话保留原目录。清空设置后，每次新建对话会分配独立目录。
+新建角色时或在「角色设定 → 默认配置」中设置「培养工作目录」，选择角色库以外的已有文件夹。本地构建版从下一次提问开始使用该目录，支持从旧版自动沙箱切换。旧版中已指定其他目录的会话请点「新对话」。插件会向模型提供部分文件名及相关文本摘录，PDF 和 Office 文档需由模型调用可用工具查阅。清空设置后，每次新建对话会分配独立目录。
 
 <details>
 <summary>从本地源码隔离构建并试跑（零触碰你现有的 ~/.dsh）</summary>

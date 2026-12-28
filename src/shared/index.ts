@@ -178,6 +178,7 @@ export const indexRecords = {
   }),
   training_sessions: z.strictObject({
     trainingId: key,
+    explicitWorkspace: z.boolean().optional(),
     locale: conversationLocale.optional(),
     roleId: fileId,
     sessionId: key,

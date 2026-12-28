@@ -1,4 +1,4 @@
-import { workspacePath } from '../isolation/index.js'
+import { trainingWorkspacePath } from '../isolation/index.js'
 import { roleDiff } from '../../shared/role-diff.js'
 import { randomUUID } from 'node:crypto'
 import { watch, type FSWatcher } from 'node:fs'
@@ -415,7 +415,7 @@ export class RoleStore {
           const cwd = meta.defaultWorkspaceCwd
           if (cwd && cwd !== this.published(roleId)?.role.meta.defaultWorkspaceCwd) {
             try {
-              await workspacePath(cwd, this.root)
+              await trainingWorkspacePath(cwd, this.root)
             } catch (error) {
               throw new DocumentError({
                 file: existingPath, line: 1,

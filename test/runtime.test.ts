@@ -645,6 +645,80 @@ it('keeps a per-role workspace across restarts, overrides and fresh training ses
     .toBe(join(await realpath(folder), 'roles.training-sandboxes', id))
 })
 
+it('moves a legacy training sandbox on the next question and supplies actual local evidence', async () => {
+  const first = await service.openTraining({ roleId })
+  await prompt(first.sessionId, 'Start in the sandbox')
+  await service.index.training.update(first.trainingId, row => ({ ...row, explicitWorkspace: undefined }))
+  await ctx.fiber.dispose()
+  await boot()
+  const docs = join(cwd, '产品手册')
+  await mkdir(docs)
+  await writeFile(join(docs, '型号资料.md'), '输送带 QZ-17 的接头编号为 TEST-4812')
+  await writeFile(join(docs, '规格.pdf'), 'binary-not-an-excerpt')
+  await writeFile(join(cwd, '.hidden.md'), 'HIDDEN-953')
+  await writeFile(join(folder, 'outside.txt'), 'OUTSIDE-712')
+  await symlink(join(folder, 'outside.txt'), join(cwd, 'jump.txt'))
+  const file = await service.readDocument({ roleId })
+  const saved = await service.saveDocument({
+    roleId, expectedHash: file!.hash,
+    text: serializeMarkdown({ id: roleId, name: 'Reviewer', defaultWorkspaceCwd: cwd }, 'rule-one'),
+  })
+  expect(saved.ok).toBe(true)
+  const id = (await service.openTraining({ roleId })).sessionId
+  expect(id).toBe(first.sessionId)
+  await prompt(id, '请查阅资料，QZ-17 的接头是什么？')
+  const workspaceMessage = () => JSON.stringify(request(id).messages.findLast(m => m.source?.kind === 'team-training-workspace')?.content)
+  expect(ctx.workingDirectory.get(ctx.agents.get(id as SessionId)!.session)).toBe(await realpath(cwd))
+  expect(workspaceMessage()).toContain('TEST-4812')
+  expect(workspaceMessage()).toContain('规格.pdf')
+  expect(workspaceMessage()).not.toMatch(/binary-not-an-excerpt|HIDDEN-953|OUTSIDE-712/)
+  expect(JSON.stringify(await tool(id, 'read', { file_path: join('产品手册', '型号资料.md') }))).toContain('TEST-4812')
+  await writeFile(join(docs, '型号资料.md'), 'QZ-17 用 UPDATED-215')
+  await prompt(id, '重新核对 QZ-17')
+  expect(workspaceMessage()).toContain('UPDATED-215')
+  expect(workspaceMessage()).not.toContain('TEST-4812')
+})
+
+it('refreshes local evidence for PTC and reports a missing folder without probing another role', async () => {
+  await installReviewTestPtc()
+  const { sessionId } = await service.openTraining({ roleId })
+  const result = await ctx.sessionController.resolveAgent(sessionId as SessionId)
+  if ('error' in result) throw result.error
+  await ctx.agentPresets.select(result.agent, 'ptc')
+  await prompt(sessionId, 'Start coaching')
+  const dir = join(folder, 'PTC documents')
+  await mkdir(dir)
+  await writeFile(join(dir, 'catalog.txt'), 'SKU-9 = LOCAL-488')
+  const file = await service.readDocument({ roleId })
+  const save = await service.saveDocument({
+    roleId, expectedHash: file!.hash,
+    text: serializeMarkdown({ id: roleId, name: 'Reviewer', defaultWorkspaceCwd: dir }, 'rule-one'),
+  })
+  expect(save.ok).toBe(true)
+  await humanMessage(sessionId, '请核对 SKU-9')
+  expect(request(sessionId).tools?.map(t => t.name)).toEqual(['run_code'])
+  expect(ctx.workingDirectory.get(result.agent.session)).toBe(await realpath(dir))
+  expect(JSON.stringify(request(sessionId).messages)).toContain('LOCAL-488')
+  expect(latestRoleSection(request(sessionId))).toContain('优先查阅本地资料')
+  await rm(dir, { recursive: true })
+  await humanMessage(sessionId, '请再次核对 SKU-9')
+  const latest = request(sessionId).messages.findLast(m => m.source?.kind === 'team-training-workspace')
+  expect(JSON.stringify(latest?.content)).toContain('无法访问指定的培养工作目录')
+  expect(await service.listMemories(roleId)).toHaveLength(0)
+})
+
+it('respects an explicit training directory instead of reading the role default', async () => {
+  await writeFile(join(cwd, 'manual.md'), 'PRIVATE-7712')
+  const role = await service.createRole({ name: 'Spec', defaultWorkspaceCwd: cwd })
+  if (!role.ok) throw new Error('create failed')
+  const override = join(folder, 'override')
+  await mkdir(override)
+  const { sessionId } = await service.createTraining({ roleId: role.status.roleId, workspaceCwd: override, mode: 'coach' })
+  await prompt(sessionId, 'Review the manual')
+  expect(ctx.workingDirectory.get(ctx.agents.get(sessionId as SessionId)!.session)).toBe(await realpath(override))
+  expect(JSON.stringify(request(sessionId).messages)).not.toContain('PRIVATE-7712')
+})
+
 it('rejects invalid default directories before creating or changing a role', async () => {
   const original = await service.readDocument({ roleId })
   for (const path of ['relative', join(folder, 'missing'), join(folder, 'roles'), join(folder, 'roles', roleId, 'role.md')]) {

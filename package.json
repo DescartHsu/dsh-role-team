@@ -1,6 +1,6 @@
 {
   "name": "@descart/dsh-role-team",
-  "version": "0.7.0-dsh04.2",
+  "version": "0.7.0-dsh04.3",
   "description": "DSH 0.4.0-rc.1 fork. Federated multi-root multi-agent team workbench with arbitrary-depth org trees, one-hop department encapsulation, Team Charter and Scoped Briefs, plain-text Markdown role library, layered scenario-triggered memory, and temporary seats for DeepSeek Harness.",
   "type": "module",
   "engines": {

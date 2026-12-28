@@ -375,7 +375,7 @@
     "hostDefault": "宿主默认",
     "defaultPermission": "默认权限",
     "defaultWorkspaceCwd": "培养工作目录",
-    "workspaceEffectHint": "选择角色库以外的已有文件夹，仅用于新对话。留空时每次新建对话都会分配独立目录。",
+    "workspaceEffectHint": "保存后下次提问时切换目录，并将部分文件名和相关文本片段提供给模型。请选择专用资料夹。清空后新对话使用独立目录。",
     "defaultsEffectHint": "新会话使用此模型。培养对话与新团队的队长使用此权限，队员跟随队长权限。",
     "unavailableModel": "当前不可用",
     "requiredMemoryFields": "请填写单行标题与具体适用场景。",

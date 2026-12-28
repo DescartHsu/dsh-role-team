@@ -25,6 +25,21 @@ export async function workspacePath(path: string, roles: string) {
   return cwd
 }
 
+async function dshHome() {
+  const home = resolve(process.env.DSH_HOME?.trim() || join(homedir(), '.dsh'))
+  return realpath(home).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return home
+    throw error
+  })
+}
+
+export async function trainingWorkspacePath(path: string, roles: string) {
+  const cwd = await workspacePath(path, roles)
+  if ([await dshHome(), roles + '.training-sandboxes'].some(root => inside(root, cwd) || inside(cwd, root)))
+    throw new Error('Choose a training folder separate from DSH data and session sandboxes')
+  return cwd
+}
+
 // Session discovery and direct Session messages cross the managed team tree.
 const crossSession = new Set([
   'session_search',
@@ -179,14 +194,7 @@ export function isolate(agent: Agent, roles: string, active: () => boolean, loca
       fs = scope.get('fs')
     if (!dirs || !fs) return deny
     const cwd = await dirs.ensure(agent, exec.signal)
-    const home = resolve(process.env.DSH_HOME?.trim() || resolve(homedir(), '.dsh'))
-    const protectedRoots = [
-      roles, join(dirname(roles), 'teams'), join(dirname(roles), 'federation'),
-      await realpath(home).catch((e: NodeJS.ErrnoException) => {
-        if (e.code === 'ENOENT') return home
-        throw e
-      }),
-    ]
+    const protectedRoots = [roles, join(dirname(roles), 'teams'), join(dirname(roles), 'federation'), await dshHome()]
     const sandboxes = roles + '.training-sandboxes'
     for (const file of targets) {
       const physical = fs.processPath(await fs.resolve(file, { cwd, signal: exec.signal }))
