@@ -1,7 +1,7 @@
 # The loader discovers the browser entry from this bundle row's dsh.client manifest.
 - insert:
     - id: role-team
-      name: dsh-role-team
+      name: "@descart/dsh-role-team"
 # Web rc.5 ships the native URL preview disabled by default. User profile overrides still apply last.
 - id: ui-sidebar-browser
   disabled: false

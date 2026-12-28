@@ -58,7 +58,7 @@ export default defineConfig([
     outExtensions: () => ({ js: '.js' }),
     outputOptions: {
       banner:
-        "window.__ModuleLoader__.load({ id: 'dsh-role-team', factory(require) { const exports = {}; const module = { exports };",
+        "window.__ModuleLoader__.load({ id: '@descart/dsh-role-team', factory(require) { const exports = {}; const module = { exports };",
       footer: 'return module.exports; } });',
     },
   },

@@ -20,7 +20,7 @@ import { runtimeMethods } from '../src/shared/runtime.js'
 
 const require = createRequire(import.meta.url)
 it('loads the manifest-selected Host and renderer artifacts and disposes their resources', async () => {
-  const manifest = require('dsh-role-team/package.json')
+  const manifest = require('@descart/dsh-role-team/package.json')
   const patch = parse(await readFile(join(process.cwd(), manifest.dsh.bundle.patch), 'utf8'))
   expect(patch).toContainEqual({ id: 'ui-sidebar-browser', disabled: false })
   const moduleId = patch[0].insert[0].name

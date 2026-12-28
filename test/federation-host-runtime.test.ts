@@ -226,7 +226,7 @@ async function prompt(id: string, text: string) {
   await result.agent.whenIdle()
 }
 async function activateRoleTeam() {
-  pluginFiber = ctx.plugin((await import('dsh-role-team')).default, { roleStoreDir: join(folder, 'roles') })
+  pluginFiber = ctx.plugin((await import('@descart/dsh-role-team')).default, { roleStoreDir: join(folder, 'roles') })
   await pluginFiber
   service = ctx.roleTeam
 }
@@ -1355,7 +1355,7 @@ it('publishes real task changes once per successful native PTC dispatch', async 
 })
 
 function ownerRpc() {
-  ctx.typert.register(validateTypertManifest('dsh-role-team', TYPERT))
+  ctx.typert.register(validateTypertManifest('@descart/dsh-role-team', TYPERT))
   const peer = new Peer(ctx, { principal: { kind: 'owner' } })
   return (method: string, request: object) => ctx.typertGateway.invoke({ namespace: 'roleTeam', method, args: { request }, peer })
 }

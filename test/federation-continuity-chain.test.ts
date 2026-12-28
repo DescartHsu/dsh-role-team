@@ -146,7 +146,7 @@ async function boot() {
   await ctx.plugin(SessionTitle, { fallbackMaxWords: 8, fallbackMaxBytes: 80, maxTitleBytes: 256 })
   await ctx.plugin(Schedule)
 
-  await ctx.plugin((await import('dsh-role-team')).default, { roleStoreDir: join(folder, 'roles') })
+  await ctx.plugin((await import('@descart/dsh-role-team')).default, { roleStoreDir: join(folder, 'roles') })
   service = ctx.roleTeam
 }
 

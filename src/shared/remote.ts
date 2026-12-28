@@ -33,7 +33,7 @@ function method(
   result: z.ZodType,
 ): TypertRemoteMethodSpec {
   const codec = (field: string, schema: z.ZodType) => ({
-    typeSymbol: 'dsh-role-team#' + name + '.' + field,
+    typeSymbol: '@descart/dsh-role-team#' + name + '.' + field,
     mode: 'strict' as const,
     create: () => schema,
   })
@@ -50,7 +50,7 @@ function method(
 const roles = z.array(roleStatus)
 export const TYPERT_REMOTE = createTypertRemoteInfo(
   {
-    package: 'dsh-role-team',
+    package: '@descart/dsh-role-team',
     methods: {
       ...Object.fromEntries(
         Object.entries(runtimeMethods).map(([name, [request, result]]) => [
@@ -74,7 +74,7 @@ export const TYPERT_REMOTE = createTypertRemoteInfo(
   z,
 )
 export const TYPERT = {
-  package: 'dsh-role-team',
+  package: '@descart/dsh-role-team',
   face: 'host',
   schemas: [],
   model: { services: [], events: [], objects: [] },

@@ -1,8 +1,8 @@
 import semver from 'semver'
-import pkg from 'dsh-role-team/package.json' with { type: 'json' }
+import pkg from '@descart/dsh-role-team/package.json' with { type: 'json' }
 import type { UpdateInfo } from '../shared/runtime.js'
 
-const repository = 'ZhangjiaxinGZS/dsh-role-team'
+const repository = 'DescartHsu/dsh-role-team'
 const releases = `https://github.com/${repository}/releases`
 const ttl = 6 * 60 * 60 * 1000
 

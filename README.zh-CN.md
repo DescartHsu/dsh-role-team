@@ -1,6 +1,6 @@
 <div align="center">
   <img src="icon.svg" alt="dsh-role-team" width="52" height="52" />
-  <h1>dsh-role-team</h1>
+  <h1>@descart/dsh-role-team</h1>
   <p><strong>把 AI 练成可复用的本地专家团队：纯明文 Markdown 角色记忆 + 原生联邦多根协作引擎，嵌入 DeepSeek Harness。</strong></p>
   <p>
     <a href="README.md">English</a> ·
@@ -15,17 +15,18 @@
     <a href="https://github.com/ZhangjiaxinGZS/dsh-role-team/discussions">讨论区</a>
   </p>
   <p>
-    <a href="https://www.npmjs.com/package/dsh-role-team"><img src="https://img.shields.io/npm/v/dsh-role-team?style=flat-square&amp;color=4b6fff&amp;label=npm" alt="npm 版本" /></a>
+    <a href="https://www.npmjs.com/package/@descart/dsh-role-team"><img src="https://img.shields.io/npm/v/@descart/dsh-role-team?style=flat-square&amp;color=4b6fff&amp;label=npm" alt="npm 版本" /></a>
     <img src="https://img.shields.io/badge/DSH-0.4.0-rc.1-4D6BFE?style=flat-square" alt="DeepSeek Harness 兼容版本" />
-    <img src="https://img.shields.io/badge/tests-1%2C279%20passing-10b981?style=flat-square" alt="1,279 项自动化测试通过" />
-    <a href="https://github.com/ZhangjiaxinGZS/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/ZhangjiaxinGZS/dsh-role-team?style=flat-square" alt="GitHub Stars" /></a>
+    <img src="https://img.shields.io/badge/tests-1%2C276%20passing-10b981?style=flat-square" alt="1,276 项自动化测试通过" />
+    <a href="https://github.com/DescartHsu/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/DescartHsu/dsh-role-team?style=flat-square" alt="GitHub Stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangjiaxinGZS/dsh-role-team?style=flat-square&amp;label=%E8%AE%B8%E5%8F%AF" alt="MIT 许可证" /></a>
-    <a href="https://dshfind.com/zh/plugins/ZhangjiaxinGZS/dsh-role-team?ref=badge"><img src="https://dshfind.com/api/badge/ZhangjiaxinGZS/dsh-role-team?lang=zh" alt="dshfind 收录" /></a>
     <!-- awesome-dsh-plugin PR 合并后取消注释：
     <a href="https://awesome-dsh-plugin.com"><img src="https://awesome-dsh-plugin.com/badge.svg" alt="Awesome DSH Plugin" /></a>
     -->
   </p>
 </div>
+
+本包基于 [上游 v0.7.0](https://github.com/ZhangjiaxinGZS/dsh-role-team/tree/v0.7.0)，适配 DSH `0.4.0-rc.1`。与原版共用角色目录和服务名，同一配置中只启用一个版本。
 
 > **先看一组反直觉的实测**（25 个模块、851 项测试的真实开源库 **Jinja** 从零重写，同模型、50 分钟限时）：
 > - **1 个带全套规范的 AI 单干**：熬到超时，只过了一半（`493/851`）
@@ -35,10 +36,7 @@
 ![dsh-role-team 多栏联邦团队工作台：同屏并行推进多层组织、实时成员结构与四标签团队面板](docs/assets/zh/workbench.png)
 
 ```sh
-# 从本 Fork 构建桌面插件
-npm ci
-npm pack
-dsh plugin --profile desktop add ./dsh-role-team-0.7.0-dsh04.1.tgz
+dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.1
 ```
 
 > 中国大陆加速镜像、Web / Desktop 分端安装、本地源码隔离试跑及 `0.6.x` 一键迁移，见文末 [快速开始与升级迁移](#快速开始与升级迁移)。
@@ -218,7 +216,7 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 
 ## 双判实测与诚实适用边界
 
-全部数据均产自隔离真实 DeepSeek Harness 宿主、外部确定性评测器与独立复核（零挑样本），并配有 **1,279 / 1,279** 项全绿自动化测试（37 个测试文件）。完整原始账本、失败样本与复现脚本见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
+全部数据均产自隔离真实 DeepSeek Harness 宿主、外部确定性评测器与独立复核（零挑样本），并配有 自动化测试结果（**1,276 项通过，3 项跳过**）（37 个测试文件）。完整原始账本、失败样本与复现脚本见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
 
 <p align="center">
   <img src="docs/articles/assets/fig9-layers-contrast.png" alt="单人 vs 2 层 vs 3 层 vs 4 层在 Jinja 851 与 Cookiecutter 367 上的实测对比" width="88%" />
@@ -284,7 +282,7 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./dsh-role-team-0.7.0-dsh04.1.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.1.tgz
 ```
 
 <details>

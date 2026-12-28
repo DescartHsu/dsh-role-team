@@ -3889,7 +3889,7 @@ it('backfills untitled and legacy-titled active roots, skips prefixed cold roots
 })
 
 async function activateRoleTeam() {
-  pluginFiber = ctx.plugin((await import('dsh-role-team')).default, { roleStoreDir: join(folder, 'roles') })
+  pluginFiber = ctx.plugin((await import('@descart/dsh-role-team')).default, { roleStoreDir: join(folder, 'roles') })
   await pluginFiber
   service = ctx.roleTeam
 }
@@ -4090,7 +4090,7 @@ it('appends a single brief reminder on the sixth human turn and carries its wind
 
   async function reload() {
     await pluginFiber.dispose()
-    pluginFiber = ctx.plugin((await import('dsh-role-team')).default, { roleStoreDir: join(folder, 'roles') })
+    pluginFiber = ctx.plugin((await import('@descart/dsh-role-team')).default, { roleStoreDir: join(folder, 'roles') })
     await pluginFiber
     service = ctx.roleTeam
   }

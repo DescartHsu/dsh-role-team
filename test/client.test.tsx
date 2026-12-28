@@ -3149,7 +3149,7 @@ it('retains an edited permission when the profile refreshes and reloads the conf
 function updateHost(channel?: 'git' | 'registry') {
   const openBundle = vi.fn(), selectPanel = vi.fn(), dispose = vi.fn()
   const listBundles = vi.fn().mockResolvedValue({ ok: true, value: [
-    { name: 'other', update: 'registry' }, { name: 'dsh-role-team', update: channel, version: '0.3.3' },
+    { name: 'other', update: 'registry' }, { name: '@descart/dsh-role-team', update: channel, version: '0.3.3' },
   ] })
   const listVersions = vi.fn()
   const services = new Map<string, unknown>([
@@ -3158,7 +3158,7 @@ function updateHost(channel?: 'git' | 'registry') {
   const $on = vi.fn((_event: string, _refresh: () => void) => dispose)
   const ctx = { get: (name: string) => services.get(name), remote: { $on } } as unknown as Context
   const call = vi.fn().mockResolvedValue({ enabled: true, currentVersion: '0.3.3', latestVersion: '0.4.0',
-    hasUpdate: true, releaseUrl: 'https://github.com/ZhangjiaxinGZS/dsh-role-team/releases/tag/v0.4.0' })
+    hasUpdate: true, releaseUrl: 'https://github.com/DescartHsu/dsh-role-team/releases/tag/v0.4.0' })
   const h = harness(call)
   h.ui.pluginUpdate = createPluginUpdate(ctx)
   return { mount: () => h.mount(<UpdateNotice />), services, call, listVersions, listBundles, selectPanel, openBundle, $on, dispose }
@@ -3175,10 +3175,10 @@ it('jumps to the native registry candidate and refreshes on plugin manager chang
   const badge = await screen.findByRole('button', { name: 'Update available v0.3.4 · Open Plugins to update' })
   expect(badge.title).toBe(badge.getAttribute('aria-label'))
   fireEvent.click(badge)
-  expect(h.openBundle).toHaveBeenCalledWith('dsh-role-team')
+  expect(h.openBundle).toHaveBeenCalledWith('@descart/dsh-role-team')
   expect(h.selectPanel).not.toHaveBeenCalled()
   expect(screen.queryByRole('dialog')).toBeNull()
-  expect(h.listVersions).toHaveBeenCalledWith('dsh-role-team', {})
+  expect(h.listVersions).toHaveBeenCalledWith('@descart/dsh-role-team', {})
   expect(h.$on).toHaveBeenCalledWith('plugin-manager/changed', expect.any(Function))
   act(() => h.$on.mock.calls[0][1]())
   await waitFor(() => expect(screen.queryByRole('button')).toBeNull())
@@ -3207,7 +3207,7 @@ it.each(['tarball', 'minimal host'])('keeps the manual release dialog for a %s',
   const jump = dialog.queryByRole('button', { name: en.ui.updatePluginPage })
   if (installation === 'tarball') {
     fireEvent.click(jump!)
-    expect(h.openBundle).toHaveBeenCalledWith('dsh-role-team')
+    expect(h.openBundle).toHaveBeenCalledWith('@descart/dsh-role-team')
   } else {
     expect(jump).toBeNull()
     expect(h.$on).not.toHaveBeenCalled()
@@ -3229,7 +3229,7 @@ it('shows a newer release in the app header and remembers dismissal for that ver
   installTestStorage()
   let latestVersion = '1.4.1'
   const response = () => ({ currentVersion: '1.4.0', latestVersion, enabled: true, hasUpdate: true,
-    releaseUrl: 'https://github.com/ZhangjiaxinGZS/dsh-role-team/releases/tag/v' + latestVersion })
+    releaseUrl: 'https://github.com/DescartHsu/dsh-role-team/releases/tag/v' + latestVersion })
   const call = vi.fn(async (method: string) => method === 'checkUpdate' ? response() : [])
   const { mount } = harness(call)
   const view = mount(<App />)
@@ -3257,7 +3257,7 @@ it.each(['disabled', 'current', 'offline'])('keeps the update notice hidden when
   const call = vi.fn(async () => {
     if (state === 'offline') throw new Error('Host disconnected')
     return { enabled: state !== 'disabled', currentVersion: '1.4.1', latestVersion: '1.4.1',
-      hasUpdate: false, releaseUrl: 'https://github.com/ZhangjiaxinGZS/dsh-role-team/releases' }
+      hasUpdate: false, releaseUrl: 'https://github.com/DescartHsu/dsh-role-team/releases' }
   })
   const view = harness(call).mount(<UpdateNotice />)
   await act(async () => {})
@@ -3269,7 +3269,7 @@ it('copies the chosen profile upgrade command and clears its feedback when the m
   const writeText = vi.fn().mockRejectedValueOnce(new Error('Denied')).mockResolvedValue(undefined)
   vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText } } }))
   const call = vi.fn(async () => ({ enabled: true, hasUpdate: true, currentVersion: '0.3.0',
-    latestVersion: '0.4.0', releaseUrl: 'https://github.com/ZhangjiaxinGZS/dsh-role-team/releases/tag/v0.4.0' }))
+    latestVersion: '0.4.0', releaseUrl: 'https://github.com/DescartHsu/dsh-role-team/releases/tag/v0.4.0' }))
   harness(call).mount(<UpdateNotice />)
   fireEvent.click(await screen.findByRole('button', { name: /Update available/ }))
   const dialog = within(screen.getByRole('dialog'))
@@ -3279,10 +3279,10 @@ it('copies the chosen profile upgrade command and clears its feedback when the m
     const web = dialog.getByRole('button', { name: 'Copy command · Web' })
     await act(async () => fireEvent.click(web))
     expect(web.textContent).toBe('Copy command · Web')
-    expect(writeText.mock.calls[0][0]).toContain('dsh plugin --profile web add "$PWD/dsh-role-team-0.4.0.tgz"')
+    expect(writeText.mock.calls[0][0]).toContain('dsh plugin --profile web add "$PWD/descart-dsh-role-team-0.4.0.tgz"')
     const desktop = dialog.getByRole('button', { name: 'Copy command · Desktop (macOS)' })
     await act(async () => fireEvent.click(desktop))
-    expect(writeText.mock.calls[1][0]).toContain('bin/dsh" plugin --profile desktop add "$PWD/dsh-role-team-0.4.0.tgz"')
+    expect(writeText.mock.calls[1][0]).toContain('bin/dsh" plugin --profile desktop add "$PWD/descart-dsh-role-team-0.4.0.tgz"')
     expect(desktop.textContent).toBe(en.ui.copiedCode)
     expect(vi.getTimerCount()).toBe(baseline + 1)
     fireEvent.click(dialog.getByRole('button', { name: en.ui.close }))

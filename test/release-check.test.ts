@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import semver from 'semver'
-import pkg from 'dsh-role-team/package.json' with { type: 'json' }
+import pkg from '@descart/dsh-role-team/package.json' with { type: 'json' }
 import { ReleaseCheck } from '../src/host/release-check.js'
 
 const next = `${semver.major(pkg.version)}.${semver.minor(pkg.version) + 1}.0`
@@ -25,9 +25,9 @@ it.each([
   expect(fetch).not.toHaveBeenCalled()
   const result = await checker.check()
   expect(result).toEqual({ enabled: true, currentVersion: pkg.version, latestVersion, hasUpdate,
-    releaseUrl: 'https://github.com/ZhangjiaxinGZS/dsh-role-team/releases' +
+    releaseUrl: 'https://github.com/DescartHsu/dsh-role-team/releases' +
       (latestVersion ? '/tag/' + encodeURIComponent(tag) : '') })
-  expect(fetch).toHaveBeenCalledWith('https://api.github.com/repos/ZhangjiaxinGZS/dsh-role-team/releases/latest',
+  expect(fetch).toHaveBeenCalledWith('https://api.github.com/repos/DescartHsu/dsh-role-team/releases/latest',
     { credentials: 'omit', redirect: 'error', signal: expect.any(AbortSignal) })
 })
 

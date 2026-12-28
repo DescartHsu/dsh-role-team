@@ -168,7 +168,7 @@ describe('Track B: cross-layer human chat, wait_agent state unity, host quiescen
     ctx.llm.registerAdapter(['fixture'], model)
     await ctx.plugin(SessionTitle, { fallbackMaxWords: 8, fallbackMaxBytes: 80, maxTitleBytes: 256 })
     await ctx.plugin(Schedule)
-    const fiber = ctx.plugin((await import('dsh-role-team')).default, { roleStoreDir: join(folder, 'roles') })
+    const fiber = ctx.plugin((await import('@descart/dsh-role-team')).default, { roleStoreDir: join(folder, 'roles') })
     await fiber
     service = ctx.roleTeam
     await service.saveDocument({ roleId, text: roleDoc(), expectedHash: null })

@@ -38,7 +38,7 @@ export function UpdateNotice() {
     setOpen(false)
   }
   const jumpLabel = data.native ? t('updateAvailable') + ' v' + version + ' · ' + t('updateOpenPlugin') : undefined
-  const file = `"$PWD/dsh-role-team-${version}.tgz"`
+  const file = `"$PWD/descart-dsh-role-team-${version}.tgz"`
   return <>
     <button type="button" className="rt-update-badge" title={jumpLabel} aria-label={jumpLabel}
       aria-haspopup={data.native ? undefined : 'dialog'} onClick={() => {

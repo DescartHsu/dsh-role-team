@@ -43,7 +43,7 @@ jobs:
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo "GitHub Release $RELEASE_TAG already exists; downloading verified release archive."
-            archive="dsh-role-team-$(node -p "require('./package.json').version").tgz"
+            archive="descart-dsh-role-team-$(node -p "require('./package.json').version").tgz"
             gh release download "$RELEASE_TAG" -p "$archive" -p SHA256SUMS.txt --clobber
             sha256sum -c SHA256SUMS.txt
           else

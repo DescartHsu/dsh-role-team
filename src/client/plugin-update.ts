@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 
-const packageName = 'dsh-role-team'
+const packageName = '@descart/dsh-role-team'
 
 // The manager and its navigation service are optional on older and minimal hosts.
 interface Manager {

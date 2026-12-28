@@ -81,7 +81,7 @@ async function startHost(ctx: Context, root: string, model: OfflineModel) {
     if (event.type === 'turn/start') turns.push(session.id)
   })
   const resolutions = vi.spyOn(ctx.sessionController, 'resolveAgent')
-  await ctx.plugin((await import('dsh-role-team')).default, { roleStoreDir: join(root, 'roles'), checkUpdates: false })
+  await ctx.plugin((await import('@descart/dsh-role-team')).default, { roleStoreDir: join(root, 'roles'), checkUpdates: false })
   return { created, turns, resolutions }
 }
 

@@ -1,6 +1,6 @@
 <div align="center">
   <img src="icon.svg" alt="dsh-role-team" width="52" height="52" />
-  <h1>dsh-role-team</h1>
+  <h1>@descart/dsh-role-team</h1>
   <p><strong>Turn AI into a compounding local team of specialists: plain-text Markdown role memory &amp; a federated multi-root runtime, embedded natively in DeepSeek Harness.</strong></p>
   <p>
     <strong>English</strong> ·
@@ -15,17 +15,18 @@
     <a href="https://github.com/ZhangjiaxinGZS/dsh-role-team/discussions">Discussions</a>
   </p>
   <p>
-    <a href="https://www.npmjs.com/package/dsh-role-team"><img src="https://img.shields.io/npm/v/dsh-role-team?style=flat-square&amp;color=4b6fff" alt="npm version" /></a>
+    <a href="https://www.npmjs.com/package/@descart/dsh-role-team"><img src="https://img.shields.io/npm/v/@descart/dsh-role-team?style=flat-square&amp;color=4b6fff" alt="npm version" /></a>
     <img src="https://img.shields.io/badge/DSH-0.4.0-rc.1-4D6BFE?style=flat-square" alt="DeepSeek Harness compatibility" />
-    <img src="https://img.shields.io/badge/tests-1%2C279%20passing-10b981?style=flat-square" alt="1,279 passing unit tests" />
-    <a href="https://github.com/ZhangjiaxinGZS/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/ZhangjiaxinGZS/dsh-role-team?style=flat-square" alt="GitHub stars" /></a>
+    <img src="https://img.shields.io/badge/tests-1%2C276%20passing-10b981?style=flat-square" alt="1,276 passing unit tests" />
+    <a href="https://github.com/DescartHsu/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/DescartHsu/dsh-role-team?style=flat-square" alt="GitHub stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangjiaxinGZS/dsh-role-team?style=flat-square" alt="MIT License" /></a>
-    <a href="https://dshfind.com/en/plugins/ZhangjiaxinGZS/dsh-role-team?ref=badge"><img src="https://dshfind.com/api/badge/ZhangjiaxinGZS/dsh-role-team?lang=en" alt="Listed on dshfind" /></a>
     <!-- Uncomment after awesome-dsh-plugin PR is merged:
     <a href="https://awesome-dsh-plugin.com"><img src="https://awesome-dsh-plugin.com/badge.svg" alt="Awesome DSH Plugin" /></a>
     -->
   </p>
 </div>
+
+This fork of [upstream v0.7.0](https://github.com/ZhangjiaxinGZS/dsh-role-team/tree/v0.7.0) targets DSH `0.4.0-rc.1`. Enable only one build per profile because both use the same role directory and service names.
 
 > **Start with a counterintuitive benchmark** (scratch-rebuilding the 25-module, 851-test **Jinja** library, same model, 50-minute cap):
 > - **1 trained solo agent**: timed out halfway at **`493/851`**
@@ -39,10 +40,7 @@
 ![dsh-role-team multi-column federated workbench with live org tree and team panels](docs/assets/en/workbench.png)
 
 ```sh
-# Build the desktop plugin from this fork
-npm ci
-npm pack
-dsh plugin --profile desktop add ./dsh-role-team-0.7.0-dsh04.1.tgz
+dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.1
 ```
 
 > Web/Desktop profile flags, Mainland China mirror, isolated local build, and lossless `0.6.x` migration are in [Quick Start & Upgrade](#quick-start--upgrade).
@@ -207,7 +205,7 @@ Each of the 7 mechanisms below was engineered from real failure modes surfaced d
 
 ## Benchmarks & Honest Scope
 
-All numbers below come from isolated-host runs with deterministic external graders and independent re-judging (`0` cherry-picking), backed by **1,279 / 1,279** passing automated tests (37 test files). Raw ledgers, failure breakdowns, and reproduction scripts live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+All numbers below come from isolated-host runs with deterministic external graders and independent re-judging (`0` cherry-picking), backed by **1,276** passing automated tests with **3** skipped (37 test files). Raw ledgers, failure breakdowns, and reproduction scripts live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
 ### A. Multi-Layer Topology Scaling
 
@@ -269,7 +267,7 @@ There is no universal topology (forcing 3 layers onto 12 independent tasks slowe
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./dsh-role-team-0.7.0-dsh04.1.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.1.tgz
 ```
 
 <details>
@@ -301,7 +299,7 @@ npm run build
 | **Formal Theory & Laws** | [10 Equations of Multi-Layer Federation](docs/FEDERATION-COLLABORATION-THEORY.md) · [5 Federation Iron Laws](docs/FEDERATION-IRON-LAWS.md) | Formal cost, Amdahl, optimal depth, 1-hop encapsulation, straggler & hot-evolution models + edge-case matrix |
 | **Architecture & APIs** | [Architecture Design](docs/DESIGN.md) · [Temporary Seats](docs/DESIGN-v0.5.0-TEMPORARY-SEATS.md) · [Host Runtime & RPC API](docs/HOST-API.md) | Cordis plugin hooks, persisted tables, control-plane tool contracts & bidirectional RPC specs |
 | **Benchmarks & Repro** | [Full Benchmark Ledger](docs/BENCHMARKS.md) · [Evaluation Protocol](docs/EVALUATION.md) · [Reproduction Guide](benchmarks/README.md) | Complete raw timings, token ledgers, cache rates, failure samples & runnable harnesses |
-| **Starter & Community** | [5-Role Starter Pack](examples/starter-roles/README.md) · [Changelog](CHANGELOG.md) · [简体中文 README](https://github.com/ZhangjiaxinGZS/dsh-role-team/blob/main/README.zh-CN.md) | Ready-to-clone role templates, release history; join [Discussions](https://github.com/ZhangjiaxinGZS/dsh-role-team/discussions) or open [Issues](https://github.com/ZhangjiaxinGZS/dsh-role-team/issues) |
+| **Starter & Community** | [5-Role Starter Pack](examples/starter-roles/README.md) · [Changelog](CHANGELOG.md) · [简体中文 README](https://github.com/DescartHsu/dsh-role-team/blob/codex/dev/README.zh-CN.md) | Ready-to-clone role templates, release history; join [Discussions](https://github.com/ZhangjiaxinGZS/dsh-role-team/discussions) or open [Issues](https://github.com/ZhangjiaxinGZS/dsh-role-team/issues) |
 
 **Release cadence & contributions**: Non-blocking fixes batch on `main` for scheduled releases; critical regressions ship immediately. Bug-fix PRs are always welcome—please open an Issue or Discussion before large structural changes.
 
