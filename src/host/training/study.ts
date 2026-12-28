@@ -5,6 +5,7 @@ import type { IndexRecord, Input } from '../../shared/index.js'
 import { isHumanInputSource } from '../../shared/message-taxonomy.js'
 import type { TeamRuntime } from '../team-runtime/index.js'
 import type { Index } from '../storage/index.js'
+import { classify, interests, recentSignals } from './study-habits.js'
 import { planStudy, research } from './study-research.js'
 
 type Row = IndexRecord<'role_study'>
@@ -41,7 +42,28 @@ export class RoleStudy {
 
   status(roleId: string) {
     const row: Row = this.runtime.index.study.get(roleId) ?? { roleId, enabled: false, topics: [], notes: [], cursor: 0 }
-    return { ...row, running: this.task?.roleId === roleId }
+    const { signals: _, ...publicRow } = row
+    return { ...publicRow, running: this.task?.roleId === roleId,
+      focus: interests(row), hasSignals: recentSignals(row).length > 0 }
+  }
+
+  observe(roleId: string, text: string) {
+    const current = this.runtime.index.study.get(roleId)
+    if (!current?.enabled || this.stopped || !text.trim()) return
+    const signal = classify(text, current.topics)
+    void this.runtime.ordered('training/' + roleId, async () => {
+      const row = this.runtime.index.study.get(roleId)
+      if (!row?.enabled) return
+      await this.runtime.index.study.put({ ...row, signals: [...recentSignals(row).slice(-23), signal] })
+    }).catch(() => this.runtime.native.ctx.logger.warn('Could not update study preferences'))
+  }
+
+  async clearHabits(roleId: string) {
+    const row = this.runtime.index.study.get(roleId)
+    if (!row) return true
+    if (this.task?.roleId === roleId) this.task.controller.abort()
+    await this.runtime.index.study.put({ ...row, signals: [], focusKey: undefined, profile: undefined })
+    return true
   }
 
   async configure({ roleId, enabled }: Input<'configureStudy'>) {
@@ -89,7 +111,7 @@ export class RoleStudy {
     const perform = async (): Promise<Row> => {
       const plan = await planStudy(ctx, snapshot.role, start, choice, signal)
       if ('outcome' in plan) return { ...start, outcome: plan.outcome }
-      const { topics, cursor, profile, model } = plan
+      const { topics, cursor, profile, model, focusKey } = plan
       const topic = topics[cursor % topics.length]
       // Each topic gets one discovery pass followed by two reviews. Rotate older cards first.
       const cards = start.notes.filter(n => n.topic === topic)
@@ -103,14 +125,14 @@ export class RoleStudy {
       const notes = updated
         ? [updated, ...start.notes.filter(n => n.topic !== topic || n.fact !== old?.fact)].slice(0, 32)
         : start.notes
-      return { ...start, topics, cursor: cursor + 1, profile, notes, lastTopic: topic, outcome: result.outcome }
+      return { ...start, topics, cursor: cursor + 1, profile, focusKey, notes, lastTopic: topic, outcome: result.outcome }
     }
     const next = await perform().catch(() => ({ ...start, outcome: 'noModel' as const }))
     await this.runtime.ordered(key, async () => {
       const row = store.get(roleId)
       if (!row?.enabled || signal.aborted || this.busy() || row.lastAt !== start.lastAt ||
           this.runtime.roles.published(roleId)?.publishedRevision !== snapshot.publishedRevision) return
-      await store.put(next)
+      await store.put({ ...next, signals: row.signals })
     })
   }
 }

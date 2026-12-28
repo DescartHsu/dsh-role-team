@@ -2,6 +2,19 @@ import { z } from 'zod'
 
 export const studyTopic = z.string().trim().min(2).max(120).regex(/^[^\r\n\0]+$/)
 export const studySettings = z.strictObject({ enabled: z.boolean() })
+export const habitKinds = z.enum([
+  'selection', 'comparison', 'specs', 'maintenance', 'troubleshooting', 'installation', 'joining',
+  'compliance', 'food', 'material', 'safety', 'cost', 'supply', 'updates', 'examples', 'calculation',
+  'testing', 'automation', 'configuration', 'evidence', 'design', 'cleaning', 'translation', 'performance',
+])
+export type HabitKind = z.infer<typeof habitKinds>
+const studySignal = z.strictObject({
+  at: z.int(),
+  kinds: z.array(habitKinds).max(4),
+  matches: z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(2),
+})
+export type StudySignal = z.infer<typeof studySignal>
+export const studyFocus = z.strictObject({ zh: z.string(), en: z.string() })
 const finding = z.strictObject({
   fact: z.string().min(1).max(480),
   sources: z.array(z.strictObject({
@@ -18,6 +31,8 @@ export const studyNote = finding.extend({
 export const studyRecord = studySettings.extend({
   topics: z.array(studyTopic).max(8),
   profile: z.string().optional(),
+  signals: z.array(studySignal).max(24).optional(),
+  focusKey: z.string().optional(),
   cursor: z.int().nonnegative(),
   notes: z.array(studyNote).max(32),
   lastAt: z.int().optional(),

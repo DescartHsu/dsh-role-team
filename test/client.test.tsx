@@ -3044,9 +3044,13 @@ it('lets users configure default model and default permission when creating a ro
 
 it('enables self-study without asking for topics and pauses independently of the role document', async () => {
   let settings = { enabled: false, topics: [] as string[] }
+  let hasSignals = true
   const call = vi.fn(async (method: string, input?: typeof settings) => {
     if (method === 'readDocument') return { text: serializeMarkdown({ id: 'author', name: 'Author' }, 'Original'), hash: 'a'.repeat(64) }
-    if (method === 'studyStatus') return { ...settings, notes: [], running: false }
+    if (method === 'studyStatus') return {
+      ...settings, notes: [], running: false, hasSignals, focus: [{ zh: '选型', en: 'Product selection' }],
+    }
+    if (method === 'clearStudyHabits') { hasSignals = false; return true }
     if (method === 'configureStudy') { settings = { ...settings, enabled: input!.enabled }; return true }
     if (method === 'studyNow') return false
     return []
@@ -3064,6 +3068,11 @@ it('enables self-study without asking for topics and pauses independently of the
   expect(call).toHaveBeenCalledWith('configureStudy', { roleId: 'author', enabled: true })
   fireEvent.click(screen.getByRole('button', { name: en.ui.studyStart }))
   await screen.findByText(en.ui.studyWait)
+  expect(screen.getByText(new RegExp(en.ui.studyFocus))).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: en.ui.studyClear }))
+  await waitFor(() => expect(screen.queryByText(en.ui.studyClear)).toBeNull())
+  expect(call).toHaveBeenCalledWith('clearStudyHabits', { roleId: 'author' })
+  expect(toggle.checked).toBe(true)
   fireEvent.click(toggle)
   await waitFor(() => expect(toggle.checked).toBe(false))
   expect(settings.enabled).toBe(false)

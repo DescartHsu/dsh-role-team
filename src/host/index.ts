@@ -607,12 +607,18 @@ export default class RoleTeamService extends TypertRemoteService implements Role
 
   @Remote async studyStatus(input: Input<'studyStatus'>) {
     const { roleId } = runtimeMethods.studyStatus[0].parse(input)
-    return (await this.readyRuntime()).study.status(roleId)
+    const runtime = await this.readyRuntime()
+    return runtime.ordered('training/' + roleId, async () => runtime.study.status(roleId))
   }
   @Remote async configureStudy(input: Input<'configureStudy'>) {
     const config = runtimeMethods.configureStudy[0].parse(input)
     const runtime = await this.readyRuntime()
     return runtime.ordered('training/' + config.roleId, () => runtime.study.configure(config))
+  }
+  @Remote async clearStudyHabits(input: Input<'clearStudyHabits'>) {
+    const { roleId } = runtimeMethods.clearStudyHabits[0].parse(input)
+    const runtime = await this.readyRuntime()
+    return runtime.ordered('training/' + roleId, () => runtime.study.clearHabits(roleId))
   }
   @Remote async studyNow(input: Input<'studyNow'>) {
     const { roleId } = runtimeMethods.studyNow[0].parse(input)

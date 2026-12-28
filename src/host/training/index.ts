@@ -313,6 +313,9 @@ export class TrainingRuntime {
     let backlog: SessionEvent[] | undefined = []
     const stopJournal = scope.on('session/event', (session, e) => {
       if (session !== agent.session || !session.isOwnSeq(e.seq)) return
+      if (row.mode !== 'debrief' && e.type === 'user/message' && e.surfaceOp === 'append' && e.data.source.kind === 'user') {
+        team.study.observe(row.roleId, e.data.content.map(p => p.type === 'text' ? p.text : '').join(' '))
+      }
       if (backlog) backlog.push(e)
       else experienceJournal.observe(e)
     })

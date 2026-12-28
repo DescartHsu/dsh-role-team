@@ -2,7 +2,7 @@ import { federationMethods } from './federation-rpc.js'
 import { BRIEF_RAW_LIMIT } from './brief-length.js'
 import { bilingual } from './role-diff.js'
 import { z } from 'zod'
-import { studySettings } from './study.js'
+import { studyFocus, studySettings } from './study.js'
 import {
   fileId, memoryMeta, memoryWriteFields, roleMeta,
   teamBrief,
@@ -169,7 +169,10 @@ export const runtimeMethods = {
     z.strictObject({ accepted: z.literal(true), sessionId: id }),
   ],
   listGenerations: [seat, z.array(indexRecords.seat_generations)],
-  studyStatus: [z.strictObject({ roleId: fileId }), indexRecords.role_study.extend({ running: z.boolean() })],
+  studyStatus: [z.strictObject({ roleId: fileId }), indexRecords.role_study.omit({ signals: true }).extend({
+    running: z.boolean(), focus: z.array(studyFocus), hasSignals: z.boolean(),
+  })],
+  clearStudyHabits: [z.strictObject({ roleId: fileId }), z.boolean()],
   configureStudy: [studySettings.extend({ roleId: fileId }), z.boolean()],
   studyNow: [z.strictObject({ roleId: fileId }), z.boolean()],
   rememberExperience: [

@@ -3,7 +3,7 @@ import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Notice, useAction, useLoad, useUi } from '../ui.js'
 
 export function StudyPanel({ roleId }: { roleId: string }) {
-  const { call, t } = useUi()
+  const { call, t, language } = useUi()
   const { data, error, refresh } = useLoad('study/' + roleId, () => call('studyStatus', { roleId }), 10_000)
   const [wait, setWait] = useState(false)
   const save = useAction()
@@ -12,6 +12,10 @@ export function StudyPanel({ roleId }: { roleId: string }) {
   const configure = (enabled: boolean) => save.run(async () => {
     await call('configureStudy', { roleId, enabled })
     setWait(false)
+    refresh()
+  })
+  const clear = () => save.run(async () => {
+    await call('clearStudyHabits', { roleId })
     refresh()
   })
   const start = () => study.run(async () => {
@@ -38,6 +42,15 @@ export function StudyPanel({ roleId }: { roleId: string }) {
           <small role="status">{running ? t('studyBusy') : wait ? t('studyWait') :
             data.outcome ? [data.lastAt && new Date(data.lastAt).toLocaleString(), data.lastTopic,
               t(`study_${data.outcome}`)].filter(Boolean).join(' · ') : t('studyReady')}</small>
+        </>
+      )}
+      {data.hasSignals && (
+        <>
+          <small>{data.focus.length ? t('studyFocus') + ' · ' +
+            data.focus.map(f => f[language ?? 'zh']).join(' / ') : t('studyObserving')}</small>
+          <div>
+            <Button size="sm" variant="outline" disabled={save.busy} onClick={clear}>{t('studyClear')}</Button>
+          </div>
         </>
       )}
       {data.topics.length > 0 && (

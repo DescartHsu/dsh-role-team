@@ -646,6 +646,60 @@ it('keeps a per-role workspace across restarts, overrides and fresh training ses
     .toBe(join(await realpath(folder), 'roles.training-sandboxes', id))
 })
 
+it('adapts a full study plan from repeated human questions without sending question text to research', async () => {
+  const ref = { roleId }
+  const { sessionId } = await service.openTraining(ref)
+  await prompt(sessionId, '如何选择接头')
+  expect(service.index.study.get(roleId)).toBeUndefined()
+  await service.configureStudy({ roleId, enabled: true })
+  await prompt(sessionId, '客户 PrivateCedar 的热压接头如何制作？')
+  expect((await service.studyStatus(ref)).focus).toEqual([])
+  await prompt(sessionId, '客户 PrivateCedar 的输送带用哪一种接头？')
+  const status = await service.studyStatus(ref)
+  expect(status.focus.map(f => f.zh)).toEqual(['接头与连接工艺'])
+  expect(status).not.toHaveProperty('signals')
+  expect(service.index.study.get(roleId)?.signals).toHaveLength(2)
+  expect(JSON.stringify(service.index.study.get(roleId))).not.toContain('PrivateCedar')
+  expect((await service.studyStatus({ roleId: 'other' })).focus).toEqual([])
+  await ctx.fiber.dispose()
+  await boot()
+  expect((await service.studyStatus(ref)).focus).toEqual(status.focus)
+  await ctx.plugin(WebRuntime)
+  const searches: string[] = []
+  ctx.web.registerSearchProvider({
+    id: 'public', available: () => true,
+    search: async ({ query }) => {
+      searches.push(query)
+      return { sources: [], truncated: false }
+    },
+  })
+  const previous = Array.from({ length: 8 }, (_, i) => 'Old topic ' + i)
+  const plans: string[] = []
+  model.pause = async req => {
+    if (!req.system?.includes('Propose 3')) { model.reply = 'ok'; return }
+    const data = JSON.stringify(req.messages)
+    plans.push(data)
+    model.reply = JSON.stringify({ topics: [data.includes('Troubleshooting') ? '跑偏故障诊断' : '接头技术手册'] })
+  }
+  expect(await service.studyNow(ref)).toBe(true)
+  expect(searches).toEqual(['接头技术手册'])
+  expect(plans[0]).toContain('Joint and splicing methods')
+  await service.index.study.update(roleId, row => ({ ...row, topics: previous, lastAt: 0 }))
+  const fresh = await service.createTraining({ roleId, mode: 'coach' })
+  await prompt(fresh.sessionId, 'PrivateCedar 的输送带跑偏怎么办')
+  await prompt(fresh.sessionId, '如何排查跑偏故障')
+  expect((await service.studyStatus(ref)).focus[0]?.en).toBe('Troubleshooting')
+  expect(await service.studyNow(ref)).toBe(true)
+  expect(searches).toEqual(['接头技术手册', '跑偏故障诊断'])
+  expect(plans.join(' ')).not.toContain('PrivateCedar')
+  expect((await service.studyStatus(ref)).topics).toEqual(['跑偏故障诊断', ...previous.slice(0, 7)])
+  await service.configureStudy({ roleId, enabled: false })
+  await prompt(fresh.sessionId, '最近的材料标准是什么')
+  expect(service.index.study.get(roleId)?.signals).toHaveLength(4)
+  await service.clearStudyHabits(ref)
+  expect(await service.studyStatus(ref)).toMatchObject({ focus: [], hasSignals: false, enabled: false })
+})
+
 it('runs opt-in self-study on idle, reviews, corrects and recalls only public notes across restarts', async () => {
   await ctx.plugin(WebRuntime)
   const topic = 'Public product R1'
