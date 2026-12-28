@@ -139,6 +139,7 @@ export function RoleLibrary({
               summary,
               ...(defaults.defaultModel ? { defaultModel: defaults.defaultModel } : {}),
               ...(defaults.defaultPermission ? { defaultPermission: defaults.defaultPermission } : {}),
+              ...(defaults.defaultWorkspaceCwd ? { defaultWorkspaceCwd: defaults.defaultWorkspaceCwd } : {}),
             })
             if (!result.ok) {
               if (result.code === 'conflict') throw new Error(t('conflict'))
@@ -372,7 +373,7 @@ function CreateRole({
   save: (
     name: string,
     summary: string,
-    defaults: { defaultModel?: ModelChoice; defaultPermission?: PermissionPresetId },
+    defaults: { defaultModel?: ModelChoice; defaultPermission?: PermissionPresetId; defaultWorkspaceCwd?: string },
   ) => Promise<void>
   nameTaken: (name: string) => boolean
 }) {
@@ -381,6 +382,7 @@ function CreateRole({
   const [name, setName] = useState(''), [summary, setSummary] = useState('')
   const [defaultModel, setDefaultModel] = useState<ModelChoice | undefined>()
   const [defaultPermission, setDefaultPermission] = useState<PermissionPresetId | undefined>()
+  const [workspace, setWorkspace] = useState('')
   const effectiveModel = defaultModel ?? initialModel
   const effectivePermission = defaultPermission ?? initialPermission
   const duplicate = nameTaken(name)
@@ -394,6 +396,7 @@ function CreateRole({
               save(name.trim(), summary.trim(), {
                 defaultModel: effectiveModel,
                 defaultPermission: effectivePermission,
+                defaultWorkspaceCwd: workspace.trim(),
               }),
             )
         }}
@@ -421,6 +424,8 @@ function CreateRole({
           disabled={action.busy}
           onModelChange={setDefaultModel}
           onPermissionChange={setDefaultPermission}
+          workspace={workspace}
+          onWorkspaceChange={setWorkspace}
         />
         <Notice>{duplicate ? t('duplicateRole') : action.error}</Notice>
         <footer>

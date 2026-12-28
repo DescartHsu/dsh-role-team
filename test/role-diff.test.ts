@@ -28,8 +28,8 @@ it('summarizes profile fields independently, initial versions and unchanged snap
   expect(roleDiff(undefined, role).summary.zh).toBe('初始版本')
   expect(roleDiff(role, role).changes).toEqual([])
   const result = roleDiff(role, { ...role, meta: { ...meta, name: 'Writer', summary: 'Review',
-    defaultModel: { provider: 'host', model: 'main' }, defaultPermission: 'read-only' } })
-  expect(result.changes.map(c => c.field)).toEqual(['name', 'summary', 'defaultModel', 'defaultPermission'])
+    defaultModel: { provider: 'host', model: 'main' }, defaultPermission: 'read-only', defaultWorkspaceCwd: '/work' } })
+  expect(result.changes.map(c => c.field)).toEqual(['name', 'summary', 'defaultModel', 'defaultPermission', 'defaultWorkspaceCwd'])
   expect(result.summary.zh).toContain('更新职责简介')
   expect(result.summary.en).toContain('default permissions')
 })

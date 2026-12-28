@@ -434,22 +434,30 @@ function DirectoryPickerModal({ initial, select, close }: {
     </div>
   </Modal>
 }
-export function PathInput({ value, onChange }: { value: string; onChange: (path: string) => void }) {
+export function PathInput({ value, onChange, label, required = true, disabled = false }: {
+  value: string
+  onChange: (path: string) => void
+  label?: string
+  required?: boolean
+  disabled?: boolean
+}) {
   const { t, pick } = useUi()
   const a = useAction()
   const [browsing, setBrowsing] = useState(false)
   return (
     <>
       <label>
-        {t('directory')}
+        {label ?? t('directory')}
         <span className="rt-inline">
           <input
-            required
+            aria-label={label ?? t('directory')}
+            required={required}
+            disabled={disabled}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder="/workspace/project"
           />
-          <button type="button" disabled={a.busy} onClick={() => {
+          <button type="button" disabled={disabled || a.busy} onClick={() => {
             void a.run(async () => {
               const path = await pick?.()
               if (path === undefined) setBrowsing(true)

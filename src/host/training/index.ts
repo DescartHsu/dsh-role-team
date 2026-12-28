@@ -153,8 +153,9 @@ export class TrainingRuntime {
     let sandbox: string | undefined
     try {
       let cwd: string
-      if (input.workspaceCwd !== undefined) {
-        cwd = await workspacePath(input.workspaceCwd, this.roles.root)
+      const requestedCwd = input.workspaceCwd ?? this.roles.published(roleId)?.role.meta.defaultWorkspaceCwd
+      if (requestedCwd !== undefined) {
+        cwd = await workspacePath(requestedCwd, this.roles.root)
       } else {
         // Keep the directory for the lifetime of the native session, including cold restores.
         if (dirname(this.roles.root) === this.roles.root)

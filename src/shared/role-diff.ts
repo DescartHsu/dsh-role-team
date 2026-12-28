@@ -4,7 +4,7 @@ import type { MemoryMeta, Snapshot } from './index.js'
 
 type Role = Snapshot['role']
 export const bilingual = z.strictObject({ en: z.string(), zh: z.string() })
-const field = z.enum(['name', 'summary', 'body', 'defaultModel', 'defaultPermission', 'otherSettings'])
+const field = z.enum(['name', 'summary', 'body', 'defaultModel', 'defaultPermission', 'defaultWorkspaceCwd', 'otherSettings'])
 const hunk = z.strictObject({ start: z.number(), lines: z.array(z.string()) })
 const fieldChange = z.strictObject({ field, hunks: z.array(hunk) })
 export type FieldChange = z.infer<typeof fieldChange>
@@ -32,15 +32,17 @@ declare module '@deepseek-ai/dsh-session/types' {
 const labels = {
   name: ['name', '名称'], summary: ['duty summary', '职责简介'], body: ['instructions', '正文'],
   defaultModel: ['default model', '默认模型'], defaultPermission: ['default permissions', '默认权限'],
+  defaultWorkspaceCwd: ['training workspace', '培养工作目录'],
   otherSettings: ['other settings', '其他设置'],
 } as const
 
 function fields(role?: Role): Record<FieldChange['field'], string> {
-  const { name, summary, defaultModel, defaultPermission, id, ...rest } = role?.meta ?? {}
+  const { name, summary, defaultModel, defaultPermission, defaultWorkspaceCwd, id, ...rest } = role?.meta ?? {}
   return {
     name: name ?? '', summary: summary ?? '', body: role?.body ?? '',
     defaultModel: defaultModel ? [defaultModel.provider, defaultModel.model, defaultModel.reasoningEffort].filter(Boolean).join(' / ') : '',
-    defaultPermission: defaultPermission ?? '', otherSettings: Object.keys(rest).length ? JSON.stringify(rest, null, 2) : '',
+    defaultPermission: defaultPermission ?? '', defaultWorkspaceCwd: defaultWorkspaceCwd ?? '',
+    otherSettings: Object.keys(rest).length ? JSON.stringify(rest, null, 2) : '',
   }
 }
 

@@ -8,7 +8,7 @@ import {
   type RoleMeta,
 } from '../../shared/index.js'
 import { serializeMarkdown } from '../../shared/markdown.js'
-import { Modal, Notice, useAction, useLoad, useUi, type Labels } from '../ui.js'
+import { Modal, Notice, PathInput, useAction, useLoad, useUi, type Labels } from '../ui.js'
 import type { Departure, ProfileGuard } from './DocumentEditor.js'
 
 type ModelEntry = {
@@ -84,6 +84,8 @@ export function RoleDefaultsFields({
   permission,
   onModelChange,
   onPermissionChange,
+  workspace,
+  onWorkspaceChange,
   disabled = false,
 }: {
   entries: ModelEntry[]
@@ -92,6 +94,8 @@ export function RoleDefaultsFields({
   permission?: PermissionPresetId
   onModelChange: (next: ModelChoice | undefined) => void
   onPermissionChange: (next: PermissionPresetId | undefined) => void
+  workspace: string
+  onWorkspaceChange: (value: string) => void
   disabled?: boolean
 }) {
   const { t } = useUi()
@@ -224,6 +228,14 @@ export function RoleDefaultsFields({
           ))}
         </select>
       </label>
+      <PathInput
+        label={t('defaultWorkspaceCwd')}
+        value={workspace}
+        onChange={onWorkspaceChange}
+        required={false}
+        disabled={disabled}
+      />
+      <small>{t('workspaceEffectHint')}</small>
     </>
   )
 }
@@ -248,6 +260,7 @@ export function RoleDefaultsPanel({
   const { entries, availablePermissions, initialModel, initialPermission } = useRoleDefaultCatalogs()
   const [model, setModel] = useState<ModelChoice | undefined>(meta.defaultModel)
   const [permission, setPermission] = useState<PermissionPresetId | undefined>(meta.defaultPermission)
+  const [workspace, setWorkspace] = useState(meta.defaultWorkspaceCwd ?? '')
   const [touched, setTouched] = useState(false)
   const [observed, setObserved] = useState(file?.hash)
   const [saved, setSaved] = useState(false)
@@ -256,17 +269,23 @@ export function RoleDefaultsPanel({
 
   const effectiveModel = model ?? initialModel
   const effectivePermission = permission ?? initialPermission
+  const nextWorkspace = workspace.trim() || undefined
+  const workspaceChanged = nextWorkspace !== meta.defaultWorkspaceCwd
   const canSave =
+    workspaceChanged ||
     (effectiveModel !== undefined && !sameModel(effectiveModel, meta.defaultModel)) ||
     (effectivePermission !== undefined && effectivePermission !== meta.defaultPermission)
+
+  function resetDefaults() {
+    setModel(meta.defaultModel)
+    setPermission(meta.defaultPermission)
+    setWorkspace(meta.defaultWorkspaceCwd ?? '')
+  }
 
   if (file?.hash !== observed) {
     setObserved(file?.hash)
     if (touched) setConflict(true)
-    else if (!conflict) {
-      setModel(meta.defaultModel)
-      setPermission(meta.defaultPermission)
-    }
+    else if (!conflict) resetDefaults()
   }
 
   useEffect(() => {
@@ -283,12 +302,14 @@ export function RoleDefaultsPanel({
   const save = (afterSave?: (savedHash?: string) => void) =>
     action.run(async () => {
       try {
-        const { defaultModel: _m, defaultPermission: _p, ...rest } = meta
-        const nextMeta: RoleMeta = {
-          ...rest,
-          ...(effectiveModel ? { defaultModel: effectiveModel } : {}),
-          ...(effectivePermission ? { defaultPermission: effectivePermission } : {}),
-        }
+        // Choosing a directory alone must not pin the host's suggested model or permission.
+        const nextMeta: RoleMeta = { ...meta }
+        const nextModel = workspaceChanged ? model : effectiveModel
+        const nextPermission = workspaceChanged ? permission : effectivePermission
+        if (nextModel) nextMeta.defaultModel = nextModel
+        if (nextPermission) nextMeta.defaultPermission = nextPermission
+        if (nextWorkspace) nextMeta.defaultWorkspaceCwd = nextWorkspace
+        else delete nextMeta.defaultWorkspaceCwd
         const result = await call('saveDocument', {
           roleId,
           text: serializeMarkdown(nextMeta, body),
@@ -302,8 +323,9 @@ export function RoleDefaultsPanel({
           throw new Error(result.error.message)
         }
         if (result.status.error) throw new Error(result.status.error.message)
-        setModel(effectiveModel)
-        setPermission(effectivePermission)
+        setModel(nextModel)
+        setPermission(nextPermission)
+        setWorkspace(nextWorkspace ?? '')
         setTouched(false)
         setConflict(false)
         setSaved(true)
@@ -335,8 +357,7 @@ export function RoleDefaultsPanel({
               variant="outline"
               disabled={action.busy}
               onClick={() => {
-                setModel(meta.defaultModel)
-                setPermission(meta.defaultPermission)
+                resetDefaults()
                 setTouched(false)
                 setConflict(false)
                 departure.proceed()
@@ -360,6 +381,12 @@ export function RoleDefaultsPanel({
         model={effectiveModel}
         permission={effectivePermission}
         disabled={action.busy}
+        workspace={workspace}
+        onWorkspaceChange={(next) => {
+          setWorkspace(next)
+          setTouched(true)
+          setSaved(false)
+        }}
         onModelChange={(next) => {
           setModel(next)
           setTouched(true)
@@ -381,8 +408,7 @@ export function RoleDefaultsPanel({
             onClick={() => {
               setConflict(false)
               setTouched(false)
-              setModel(meta.defaultModel)
-              setPermission(meta.defaultPermission)
+              resetDefaults()
               changed()
             }}
           >
@@ -398,8 +424,7 @@ export function RoleDefaultsPanel({
             variant="outline"
             disabled={action.busy}
             onClick={() => {
-              setModel(meta.defaultModel)
-              setPermission(meta.defaultPermission)
+              resetDefaults()
               setTouched(false)
               setConflict(false)
               setSaved(false)

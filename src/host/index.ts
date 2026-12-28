@@ -662,8 +662,8 @@ export default class RoleTeamService extends TypertRemoteService implements Role
     )
   }
 
-  @Remote createRole({ name, summary, defaultModel, defaultPermission }: Input<'createRole'>) {
-    return this.roles.createRole(name, summary, { defaultModel, defaultPermission })
+  @Remote createRole({ name, summary, defaultModel, defaultPermission, defaultWorkspaceCwd }: Input<'createRole'>) {
+    return this.roles.createRole(name, summary, { defaultModel, defaultPermission, defaultWorkspaceCwd })
   }
   @Remote async deleteRole(request: Input<'deleteRole'>) {
     const runtime = await this.readyRuntime()

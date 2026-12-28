@@ -374,6 +374,8 @@
     "defaultModel": "Default model",
     "hostDefault": "Host default",
     "defaultPermission": "Default permission",
+    "defaultWorkspaceCwd": "Training workspace",
+    "workspaceEffectHint": "Choose an existing folder outside the role library for new chats. Leave blank to give each new session its own directory.",
     "defaultsEffectHint": "New sessions use this model. Training chats and team leaders use this permission. Team members follow their leader’s permission.",
     "unavailableModel": "Unavailable",
     "requiredMemoryFields": "Enter a one-line title and a trigger.",

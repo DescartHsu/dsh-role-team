@@ -692,7 +692,7 @@ it('creates and publishes the named role before opening its first independent co
   harness(call).mount(<RoleLibrary roles={[]} changed={changed} />)
   fireEvent.click(screen.getByRole('button', { name: /New role/ }))
   const form = within(screen.getByRole('dialog'))
-  expect(form.getAllByRole('textbox')).toHaveLength(2)
+  expect(form.getByRole<HTMLInputElement>('textbox', { name: en.ui.defaultWorkspaceCwd }).required).toBe(false)
   expect(form.getByRole<HTMLSelectElement>('combobox', { name: en.ui.defaultPermission }).disabled).toBe(true)
   fireEvent.change(form.getByLabelText(en.ui.name), { target: { value: 'Author' } })
   fireEvent.change(form.getByLabelText(en.ui.duty), { target: { value: 'Write stories' } })
@@ -3027,6 +3027,7 @@ it('lets users configure default model and default permission when creating a ro
   expect(effortSelect.value).toBe('high')
   fireEvent.change(within(dialog).getByLabelText(en.ui.name), { target: { value: 'Director' } })
   fireEvent.change(within(dialog).getByLabelText(en.ui.duty), { target: { value: 'Leads visual QA' } })
+  fireEvent.change(within(dialog).getByLabelText(en.ui.defaultWorkspaceCwd), { target: { value: '  D:\\AI Agents\\QA  ' } })
   fireEvent.change(effortSelect, { target: { value: 'low' } })
   fireEvent.change(permSelect, { target: { value: 'workspace-write' } })
   fireEvent.click(within(dialog).getByRole('button', { name: en.ui.create }))
@@ -3034,10 +3035,45 @@ it('lets users configure default model and default permission when creating a ro
     expect(call).toHaveBeenCalledWith('createRole', {
       name: 'Director',
       summary: 'Leads visual QA',
+      defaultWorkspaceCwd: 'D:\\AI Agents\\QA',
       defaultModel: { provider: 'antigravity', model: 'gemini-4-neon', reasoningEffort: 'low' },
       defaultPermission: 'workspace-write',
     }),
   )
+})
+
+it('selects, saves and clears a training folder without pinning host defaults', async () => {
+  let text = serializeMarkdown({ id: 'author', name: 'Author' }, 'Original')
+  let revision = 1
+  const call = vi.fn(async (method: string, input?: { text: string }) => {
+    const hash = () => String(revision).repeat(64)
+    if (method === 'readDocument') return { text, hash: hash() }
+    if (method === 'seatModels') return [{ provider: 'demo', model: 'default', name: 'Demo', efforts: [] }]
+    if (method === 'saveDocument') {
+      text = input!.text
+      revision++
+      return { ok: true, hash: hash(), status: { roleId: 'author', publishedRevision: revision, error: null } }
+    }
+    return []
+  })
+  const h = harness(call)
+  h.ui.pick = async () => 'D:\\AI Agents\\资料'
+  h.ui.permissions = { list: async () => ({
+    defaultPreset: 'workspace-write', options: [{ value: 'workspace-write', name: 'Workspace write' }],
+  }) }
+  h.mount(<Documents roleId="author" revision={1} changed={() => {}} />)
+  await screen.findByText('Original')
+  fireEvent.click(screen.getByRole('tab', { name: en.ui.defaultsTab }))
+  const field = await screen.findByRole<HTMLInputElement>('textbox', { name: en.ui.defaultWorkspaceCwd })
+  fireEvent.click(screen.getByRole('button', { name: en.ui.browse }))
+  await waitFor(() => expect(field.value).toBe('D:\\AI Agents\\资料'))
+  fireEvent.click(screen.getByRole('button', { name: en.ui.save }))
+  await waitFor(() => expect(text).toContain('defaultWorkspaceCwd: D:\\AI Agents\\资料'))
+  expect(text).not.toMatch(/defaultModel|defaultPermission/)
+  await screen.findByText(en.ui.saved)
+  fireEvent.change(field, { target: { value: '' } })
+  fireEvent.click(screen.getByRole('button', { name: en.ui.save }))
+  await waitFor(() => expect(text).toBe(serializeMarkdown({ id: 'author', name: 'Author' }, 'Original')))
 })
 
 it('preselects the host permission default when full access is also available', async () => {

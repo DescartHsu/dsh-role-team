@@ -3,7 +3,7 @@ import { BRIEF_RAW_LIMIT } from './brief-length.js'
 import { bilingual } from './role-diff.js'
 import { z } from 'zod'
 import {
-  fileId, memoryMeta, memoryWriteFields,
+  fileId, memoryMeta, memoryWriteFields, roleMeta,
   teamBrief,
   briefSaveResult,
   indexRecords,
@@ -49,6 +49,7 @@ export const runtimeMethods = {
     summary: z.string().trim().max(160).optional(),
     defaultModel: modelChoice.optional(),
     defaultPermission: permissionPresetId.optional(),
+    defaultWorkspaceCwd: roleMeta.shape.defaultWorkspaceCwd,
   }), editResult],
   deleteRole: [z.strictObject({ roleId: fileId, expectedHash: hash.nullable() }), editResult],
   roleHistory: [

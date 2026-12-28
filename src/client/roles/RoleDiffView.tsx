@@ -2,7 +2,7 @@ import type { FieldChange } from '../../shared/role-diff.js'
 import type { Labels, Ui } from '../ui.js'
 
 export const fieldLabels = { name: 'name', body: 'body', summary: 'duty', defaultModel: 'defaultModel',
-  defaultPermission: 'defaultPermission', otherSettings: 'otherSettings',
+  defaultPermission: 'defaultPermission', defaultWorkspaceCwd: 'defaultWorkspaceCwd', otherSettings: 'otherSettings',
   newExperience: 'newExperience', revisedExperience: 'revisedExperience',
   deletedExperience: 'deletedExperience' } as const satisfies Record<string, Labels>
 

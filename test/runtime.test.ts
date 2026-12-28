@@ -603,13 +603,63 @@ it('keeps the coaching display name and rejects a new system name before saving'
   expect(await update({ name: '搜索顾问', body: '先核对搜索意图' })).toMatchObject({ isError: false })
   expect((await service.readDocument(ref))?.text).toContain('name: 搜索顾问')
 })
+async function sessionCwd(id: string) {
+  using cut = await ctx.sessionQuery.observeSession(id as SessionId, { projectionMode: 'none' })
+  return cut.header.cwd!
+}
+
+it('keeps a per-role workspace across restarts, overrides and fresh training sessions', async () => {
+  const other = join(folder, '其他资料 Project')
+  await mkdir(other)
+  const created = await service.createRole({ name: 'Specialist', defaultWorkspaceCwd: cwd })
+  if (!created.ok) throw new Error('Expected a published role')
+  const id = created.status.roleId
+  const first = await service.openTraining({ roleId: id })
+  expect(await sessionCwd(first.sessionId)).toBe(await realpath(cwd))
+  const updateWorkspace = async (path?: string) => {
+    const file = await service.readDocument({ roleId: id })
+    return service.saveDocument({
+      roleId: id, expectedHash: file!.hash,
+      text: serializeMarkdown({ id, name: 'Specialist', ...(path && { defaultWorkspaceCwd: path }) }, ''),
+    })
+  }
+  await prompt(first.sessionId, 'Remember this workspace')
+  expect(await updateWorkspace(other)).toMatchObject({ ok: true })
+  await ctx.fiber.dispose()
+  await boot()
+  expect((await service.openTraining({ roleId: id })).sessionId).toBe(first.sessionId)
+  await prompt(first.sessionId, 'Resume the original training')
+  expect(await sessionCwd(first.sessionId)).toBe(await realpath(cwd))
+  const fresh = (workspaceCwd?: string) => service.createTraining({ roleId: id, mode: 'coach', workspaceCwd })
+  expect(await sessionCwd((await fresh()).sessionId)).toBe(await realpath(other))
+  expect(await sessionCwd((await fresh(cwd)).sessionId)).toBe(await realpath(cwd))
+  const current = await fresh()
+  expect(await sessionCwd(current.sessionId)).toBe(await realpath(other))
+  expect(dirname(await sessionCwd((await service.openTraining({ roleId })).sessionId)))
+    .toBe(join(await realpath(folder), 'roles.training-sandboxes', roleId))
+  await rm(other, { recursive: true })
+  await expect(fresh()).rejects.toThrow()
+  expect((await service.openTraining({ roleId: id })).sessionId).toBe(current.sessionId)
+  expect(await updateWorkspace()).toMatchObject({ ok: true })
+  expect(dirname(await sessionCwd((await fresh()).sessionId)))
+    .toBe(join(await realpath(folder), 'roles.training-sandboxes', id))
+})
+
+it('rejects invalid default directories before creating or changing a role', async () => {
+  const original = await service.readDocument({ roleId })
+  for (const path of ['relative', join(folder, 'missing'), join(folder, 'roles'), join(folder, 'roles', roleId, 'role.md')]) {
+    expect(await service.createRole({ name: 'Bad role', defaultWorkspaceCwd: path })).toMatchObject({ ok: false, code: 'invalid' })
+    expect(await service.saveDocument({
+      roleId, expectedHash: original!.hash,
+      text: serializeMarkdown({ id: roleId, name: 'Reviewer', defaultWorkspaceCwd: path }, ''),
+    })).toMatchObject({ ok: false, code: 'invalid' })
+  }
+  expect(await service.readDocument({ roleId })).toEqual(original)
+})
+
 it('creates a private empty workspace for each directory-free training session', async () => {
   const first = await service.createTraining({ roleId, mode: 'create' })
   const second = await service.createTraining({ roleId, mode: 'coach' })
-  const sessionCwd = async (id: string) => {
-    using cut = await ctx.sessionQuery.observeSession(id as SessionId, { projectionMode: 'none' })
-    return cut.header.cwd!
-  }
   const sandbox = await sessionCwd(first.sessionId),
     other = await sessionCwd(second.sessionId)
   const author = await service.createTraining({ roleId: 'author', mode: 'create' })

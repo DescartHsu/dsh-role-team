@@ -412,6 +412,7 @@ function RoleHistory({
                 diff ? <RoleDiffView changes={diff.changes} t={t} /> : <Notice>{t('noComparison')}</Notice>}
               {full && entry.role.meta.defaultModel && <p>{t('defaultModel')} · {Object.values(entry.role.meta.defaultModel).join(' / ')}</p>}
               {full && entry.role.meta.defaultPermission && <p>{t('defaultPermission')} · {entry.role.meta.defaultPermission}</p>}
+              {full && entry.role.meta.defaultWorkspaceCwd && <p>{t('defaultWorkspaceCwd')} · {entry.role.meta.defaultWorkspaceCwd}</p>}
             </div>
           </article>
         </>

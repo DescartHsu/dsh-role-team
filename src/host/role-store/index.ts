@@ -1,3 +1,4 @@
+import { workspacePath } from '../isolation/index.js'
 import { roleDiff } from '../../shared/role-diff.js'
 import { randomUUID } from 'node:crypto'
 import { watch, type FSWatcher } from 'node:fs'
@@ -317,7 +318,11 @@ export class RoleStore {
       return result
     })
   }
-  createRole(name: string, summary?: string, defaults: Pick<RoleMeta, 'defaultModel' | 'defaultPermission'> = {}) {
+  createRole(
+    name: string,
+    summary?: string,
+    defaults: Pick<RoleMeta, 'defaultModel' | 'defaultPermission' | 'defaultWorkspaceCwd'> = {},
+  ) {
     return this.locked(async () => {
       let roleId: string
       do {
@@ -329,6 +334,7 @@ export class RoleStore {
         ...(summary && { summary: summary.trim() }),
         ...(defaults.defaultModel !== undefined && { defaultModel: defaults.defaultModel }),
         ...(defaults.defaultPermission !== undefined && { defaultPermission: defaults.defaultPermission }),
+        ...(defaults.defaultWorkspaceCwd !== undefined && { defaultWorkspaceCwd: defaults.defaultWorkspaceCwd }),
       }, '')
       return this.changeLocked({ roleId, expectedHash: null }, text, false)
     })
@@ -406,6 +412,17 @@ export class RoleStore {
         if (memoryId === undefined) {
           const { meta } = parseMarkdown(proposed, roleMeta, roleId, existingPath)
           await this.checkName(roleId, meta.name, existingPath)
+          const cwd = meta.defaultWorkspaceCwd
+          if (cwd && cwd !== this.published(roleId)?.role.meta.defaultWorkspaceCwd) {
+            try {
+              await workspacePath(cwd, this.root)
+            } catch (error) {
+              throw new DocumentError({
+                file: existingPath, line: 1,
+                message: error instanceof Error ? error.message : String(error),
+              })
+            }
+          }
         } else parseMarkdown(proposed, memoryMeta, memoryId, existingPath)
       } catch (error) {
         if (error instanceof DocumentError) return { ok: false, code: 'invalid', error: error.detail }

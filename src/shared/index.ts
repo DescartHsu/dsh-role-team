@@ -32,6 +32,7 @@ export const roleMeta = z.strictObject({
   model: z.string().min(1).optional(),
   defaultModel: modelChoice.optional(),
   defaultPermission: permissionPresetId.optional(),
+  defaultWorkspaceCwd: z.string().trim().min(1).max(4096).regex(/^[^\r\n\0]+$/).optional(),
   skills: names.optional(),
   tools: z.strictObject({ allow: names.optional(), deny: names.optional() }).optional(),
   updatedAt: timestamp.optional(),
