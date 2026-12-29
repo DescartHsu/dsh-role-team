@@ -1,6 +1,21 @@
-import { connect, type MqttClient } from 'mqtt'
+import { createRequire } from 'node:module'
+import type { MqttClient } from 'mqtt'
 import type { Broker, ChatStatus } from '../../shared/role-chat.js'
 import { open, seal, type Packet } from './protocol.js'
+
+// DSH 0.4 cannot resolve readable-stream's process/ shim. Select its native
+// Node mode for the synchronous require only, never across a network call.
+const requireFromHost = createRequire(import.meta.url)
+export function loadMqtt() {
+  const previous = process.env.READABLE_STREAM
+  try {
+    process.env.READABLE_STREAM = 'disable'
+    return requireFromHost('mqtt') as typeof import('mqtt')
+  } finally {
+    if (previous === undefined) delete process.env.READABLE_STREAM
+    else process.env.READABLE_STREAM = previous
+  }
+}
 
 const prefix = 'dsh-role/v1/inbox/'
 export function endpoint(value: string) {
@@ -30,7 +45,7 @@ export class Transport {
     if (!config.enabled) return
     this.state = 'connecting'
     this.account = me
-    const client = connect({
+    const client = loadMqtt().connect({
       ...endpoint(config.url), username: config.username || undefined, password,
       rejectUnauthorized: true, clean: true, keepalive: 20, connectTimeout: 10_000,
       reconnectPeriod: 5000, resubscribe: false, queueQoSZero: false,

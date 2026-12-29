@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import { execFileSync } from 'node:child_process'
 import { readFile, mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -19,6 +20,18 @@ import type RoleTeam from '../src/host/index.js'
 import { runtimeMethods } from '../src/shared/runtime.js'
 
 const require = createRequire(import.meta.url)
+it('starts the packaged host without importing MQTT or its process shim', () => {
+  const code = `
+    import { createRequire } from 'node:module'
+    const require = createRequire(import.meta.url)
+    await import('@descart/dsh-role-team')
+    if (require.cache[require.resolve('mqtt')]) throw new Error('MQTT loaded before opt-in')
+    if (Object.keys(require.cache).some(p => p.replaceAll('\\\\', '/').endsWith('/internal/shims/process.js')))
+      throw new Error('DSH-incompatible process shim loaded')
+  `
+  execFileSync(process.execPath, ['--input-type=module', '-e', code], { timeout: 15_000 })
+})
+
 it('loads the manifest-selected Host and renderer artifacts and disposes their resources', async () => {
   const manifest = require('@descart/dsh-role-team/package.json')
   const patch = parse(await readFile(join(process.cwd(), manifest.dsh.bundle.patch), 'utf8'))

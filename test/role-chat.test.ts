@@ -13,7 +13,7 @@ import { repository, teamDomain } from '../src/host/storage/index.js'
 import { TeamRuntime } from '../src/host/team-runtime/index.js'
 import { RoleStore } from '../src/host/role-store/index.js'
 import { identity, open, ready, seal } from '../src/host/role-chat/protocol.js'
-import { endpoint } from '../src/host/role-chat/transport.js'
+import { endpoint, loadMqtt } from '../src/host/role-chat/transport.js'
 import { chatStatus } from '../src/shared/role-chat.js'
 import type { NativeTeam } from '../src/host/team-runtime/native.js'
 
@@ -87,6 +87,21 @@ async function machine(name: string, existing?: string) {
     online: async (count: number) => (await status()).online.length === count,
   }
 }
+
+it('restores the host stream preference synchronously after loading MQTT', () => {
+  const saved = process.env.READABLE_STREAM
+  try {
+    for (const previous of [undefined, 'custom']) {
+      if (previous === undefined) delete process.env.READABLE_STREAM
+      else process.env.READABLE_STREAM = previous
+      expect(typeof loadMqtt().connect).toBe('function')
+      expect(process.env.READABLE_STREAM).toBe(previous)
+    }
+  } finally {
+    if (saved === undefined) delete process.env.READABLE_STREAM
+    else process.env.READABLE_STREAM = saved
+  }
+})
 
 it('authenticates both endpoints, rejects tampering, stale frames and non-TLS remote brokers', async () => {
   await ready

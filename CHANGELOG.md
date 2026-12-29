@@ -4,6 +4,13 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0-dsh04.11] - 2026-12-29
+
+### Fixed
+
+- Fixed an activation failure after successful installation of .10 in DSH 0.4.0-rc.1. The MQTT client now loads only when needed, with native Node streams for compatibility with the DSH profile resolver.
+- Report a connection startup failure separately from a missing role credential.
+
 ## [0.7.0-dsh04.10] - 2026-12-29
 
 ### Added

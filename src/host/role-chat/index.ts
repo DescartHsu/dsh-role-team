@@ -119,7 +119,12 @@ export class RoleChat {
           if (this.wires.get(id) === wire) await this.receive(id, from, packet)
         }),
         () => { this.issues.set(id, 'transport'); this.cancel(id) })
-      wire.start(config, credential, { ...me, contacts: new Set(row.contacts.map(c => c.address)) })
+      try {
+        wire.start(config, credential, { ...me, contacts: new Set(row.contacts.map(c => c.address)) })
+      } catch {
+        this.issues.set(id, 'transport')
+        return
+      }
       this.wires.set(id, wire)
       this.issues.delete(id)
     } catch { this.issues.set(id, 'credentials') }
