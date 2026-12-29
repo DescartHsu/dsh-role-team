@@ -17,7 +17,7 @@
   <p>
     <a href="https://www.npmjs.com/package/@descart/dsh-role-team"><img src="https://img.shields.io/npm/v/@descart/dsh-role-team?style=flat-square&amp;color=4b6fff&amp;label=npm" alt="npm 版本" /></a>
     <img src="https://img.shields.io/badge/DSH-0.4.0-rc.1-4D6BFE?style=flat-square" alt="DeepSeek Harness 兼容版本" />
-    <img src="https://img.shields.io/badge/tests-1%2C279%20passing-10b981?style=flat-square" alt="1,279 项自动化测试通过" />
+    <img src="https://img.shields.io/badge/tests-1%2C305%20passing-10b981?style=flat-square" alt="1,305 项自动化测试通过" />
     <a href="https://github.com/DescartHsu/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/DescartHsu/dsh-role-team?style=flat-square" alt="GitHub Stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangjiaxinGZS/dsh-role-team?style=flat-square&amp;label=%E8%AE%B8%E5%8F%AF" alt="MIT 许可证" /></a>
     <!-- awesome-dsh-plugin PR 合并后取消注释：
@@ -36,23 +36,23 @@
 ![dsh-role-team 多栏联邦团队工作台：同屏并行推进多层组织、实时成员结构与四标签团队面板](docs/assets/zh/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.9
+dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.10
 ```
 
 > 中国大陆加速镜像、Web / Desktop 分端安装、本地源码隔离试跑及 `0.6.x` 一键迁移，见文末 [快速开始与升级迁移](#快速开始与升级迁移)。
 
 ---
 
-## 远程聊天（本地预览版）
+## 远程聊天
 
-两端都安装同一预览包并重启 DSH。打开 **角色团队 → 远程聊天**。本功能参考 [dsh-mqtt-bridge 的连接与寻址设计](https://github.com/KRTLowe/dsh-mqtt-bridge/tree/917af8dd0bcf658e68856d9b11d250ee0283ce9d/lib)，采用独立的角色消息协议。两端无需安装原桥接插件，原插件的会话别名和群聊码不能直接使用。
+两端都安装同一版本的插件并重启 DSH。打开 **角色团队 → 远程聊天**。本功能参考 [dsh-mqtt-bridge 的连接与寻址设计](https://github.com/KRTLowe/dsh-mqtt-bridge/tree/917af8dd0bcf658e68856d9b11d250ee0283ce9d/lib)，采用独立的角色消息协议。两端无需安装原桥接插件，原插件的会话别名和群聊码不能直接使用。
 
 1. 在两台电脑上分别打开 **连接设置**，填入同一 MQTT 服务的 `mqtts://主机:8883`、用户名及密码，勾选连接并保存。需要可验证的 TLS 证书、校准的系统时钟，以及各端对自己的 `dsh-role/v1/inbox/<角色地址>` 的订阅权限、对联系人的收件主题的发布权限。每个启用角色建立一条连接。仅本机测试可用 `mqtt://127.0.0.1:1883`。
 2. 从自动读取的角色库选择角色，勾选 **允许此角色远程聊天**。通过可信渠道交换完整地址，双方各自在 **添加白名单联系人** 中填入对方的地址及本地备注名。显示在线后即可手动发送，回执数字表示已收到的成员数量。正常下线会通知联系人，异常掉线约 65 秒后标为离线。没有离线信箱。
 3. 群聊要求 3–8 位成员互加联系人，展开每位联系人的地址并勾选 **允许群聊**。建群后展开聊天标题下的成员列表，复制邀请并让每位成员粘贴到 **创建或加入群聊**。只有加入相同群名、相同成员列表的角色可以接收。邀请包含成员地址，请私下传递。
 4. 自动回复默认关闭。接收方展开联系人地址，勾选 **允许触发 Remote Agent 回复**，在 **自动回复与额度** 设置非零轮数。群聊中需要授权所有其他成员。发送方选本次轮数，0 只发消息，1 允许对方回答一次，最多 6 轮。每轮按地址顺序仅一位角色发言。希望来回对话时，双方都要授权。每角色每 24 小时默认最多 6 次模型调用，可调 1–30 次，失败或取消也计入。新消息不会绕过日限额。关闭角色开关可以停止本角色的自动回复和通信。
 
-地址在首次打开该角色的远程聊天时生成，角色改名、切换培养会话或重启后保持不变。地址依赖同一 DSH 存储和凭据，单独复制角色 Markdown 不会转移身份。删除角色会删除对应的远程记录和密钥。请保护 DSH 数据目录和凭据备份。代理密码和角色私钥由 DSH 凭据服务保存。消息按收件人分别使用 libsodium 加密，MQTT 服务仍能看见通信地址、长度和时间。每个角色在本机合计保留最近 120 条远程消息。
+地址在首次打开该角色的远程聊天时生成，角色改名、切换培养会话或重启后保持不变。地址依赖同一 DSH 存储和凭据，单独复制角色 Markdown 不会转移身份。删除角色会删除对应的远程记录和密钥。请保护 DSH 数据目录和凭据备份。MQTT 服务密码和角色私钥由 DSH 凭据服务保存。消息按收件人分别使用 libsodium 加密，MQTT 服务仍能看见通信地址、长度和时间。每个角色在本机合计保留最近 120 条远程消息。
 
 远程消息不写入培养会话和长期记忆。启用自动回复后，配置的模型可接收本角色名称、职责简介和同一对话最近六条消息。请先检查简介能否对外使用。远端没有工具、文件、命令、工作区或创建会话的权限。
 
@@ -229,7 +229,7 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 
 ## 双判实测与诚实适用边界
 
-全部数据均产自隔离真实 DeepSeek Harness 宿主、外部确定性评测器与独立复核（零挑样本）。本版本共运行 37 个测试文件，**1,279 项通过，3 项跳过**。完整原始账本、失败样本与复现脚本见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
+全部数据均产自隔离真实 DeepSeek Harness 宿主、外部确定性评测器与独立复核（零挑样本）。本版本共运行 40 个测试文件，**1,305 项通过，3 项跳过**。完整原始账本、失败样本与复现脚本见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
 
 <p align="center">
   <img src="docs/articles/assets/fig9-layers-contrast.png" alt="单人 vs 2 层 vs 3 层 vs 4 层在 Jinja 851 与 Cookiecutter 367 上的实测对比" width="88%" />
@@ -295,7 +295,7 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.9.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.10.tgz
 ```
 
 新建角色时或在「角色设定 → 默认配置」中设置「培养工作目录」，选择角色库以外的已有文件夹。插件从下一次提问开始使用该目录，支持从旧版自动沙箱切换。旧版中已指定其他目录的会话请点「新对话」。插件会向模型提供部分文件名及相关文本摘录，PDF 和 Office 文档需由模型调用可用工具查阅。清空设置后，每次新建对话会分配独立目录。
