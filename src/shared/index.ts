@@ -126,6 +126,7 @@ export type LeaderPolicy = z.infer<typeof leaderPolicy>
 export const roleAvatar = z.string().max(160_000)
   .regex(/^data:image\/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACg[A-Za-z0-9+/]{40,}={0,2}$/)
 export const indexRecords = {
+  role_activity: z.strictObject({ roleId: fileId, visible: z.boolean(), read: z.array(z.string()).max(44) }),
   role_avatars: z.strictObject({ roleId: fileId, avatar: roleAvatar }),
   team_schedules: z.strictObject({ runId: key, scheduleId: key }),
   role_exchange: exchangeSettings.extend({ roleId: fileId }),

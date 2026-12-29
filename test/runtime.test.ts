@@ -649,7 +649,7 @@ it('keeps a per-role workspace across restarts, overrides and fresh training ses
 it('keeps a role avatar across restart, separate from documents, peers and other revisions', async () => {
   const avatar = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACgAQAAAACjtFqAAAAAGUlEQVR4nO3BAQ0AAADCoPdP7ewBFAAAADcNIAABZ9loIwAAAABJRU5ErkJggg=='
   const ref = { roleId }
-  await exchangePeer('belt', 'Forbo')
+  await exchangePeer('belt', 'Peer')
   const original = await service.readDocument(ref)
   await service.setRoleAvatar({ ...ref, avatar })
   expect(await service.readDocument(ref)).toEqual(original)
@@ -696,7 +696,7 @@ function replyToExchange(quote?: string) {
 }
 
 it('role exchange honors mutual opt-in, forwards only an addressed question, and preserves both workspaces', async () => {
-  await exchangePeer('belt', 'Forbo')
+  await exchangePeer('belt', 'Peer')
   const a = await service.openTraining({ roleId })
   const b = await service.openTraining({ roleId: 'belt' })
   const dirs = await Promise.all([sessionCwd(a.sessionId), sessionCwd(b.sessionId)])
@@ -710,7 +710,7 @@ it('role exchange honors mutual opt-in, forwards only an addressed question, and
   await prompt(a.sessionId, 'PrivateCedar quotation')
   await prompt(b.sessionId, 'RestrictedPartner notes')
   expect(calls).toHaveLength(0)
-  await prompt(a.sessionId, '请教 Forbo：如何选择接头？')
+  await prompt(a.sessionId, '请教 Peer：如何选择接头？')
   expect(calls.map(c => c.model)).toEqual(['authoring', 'fixture'])
   expect(calls.every(c => !c.tools?.length && !c.sessionId)).toBe(true)
   expect(JSON.stringify(calls)).not.toMatch(/PrivateCedar|RestrictedPartner|private-role-instructions|rule-one|training-sandboxes/)
@@ -734,7 +734,7 @@ it('role exchange honors mutual opt-in, forwards only an addressed question, and
 })
 
 it('role exchange picks a relevant auto peer when idle and quarantines independently disputed public study findings', async () => {
-  await exchangePeer('belt', 'Forbo')
+  await exchangePeer('belt', 'Peer')
   await exchangePeer('other', 'Analyst', 'Accounting')
   await allowExchange(roleId, true)
   await allowExchange('other')
@@ -768,12 +768,27 @@ it('role exchange picks a relevant auto peer when idle and quarantines independe
     evidence: { quote }, check: 'conflict', status: 'completed' }])
   expect((await service.studyStatus({ roleId })).notes[0].disputed).toBe(true)
   expect((await service.exchangeStatus({ roleId: 'other' })).history).toEqual([])
+  const peer = { roleId: 'belt' }
+  const activities = await service.roleActivity(peer)
+  expect(activities).toMatchObject([{ kind: 'exchange', unread: true, automatic: true, check: 'conflict', evidence: { quote } }])
+  expect((await service.roleActivity({ roleId })).find(e => e.kind === 'exchange')).toEqual(activities[0])
+  expect(await service.roleActivity({ roleId: 'other' })).toEqual([])
+  expect(JSON.stringify(await service.activityIndex({}))).not.toContain(quote)
+  await service.updateActivity({ ...peer, read: [activities[0].id, 'unknown'] })
+  expect(service.index.activity.get('belt')?.read).toEqual([activities[0].id])
+  expect((await service.roleActivity({ roleId })).find(e => e.kind === 'exchange')?.unread).toBe(true)
+  expect((await service.activityIndex({})).find(r => r.roleId === 'belt')?.unread).toBe(0)
+  await service.updateActivity({ ...peer, visible: false })
+  expect(await service.roleActivity(peer)).toEqual([])
+  expect((await service.exchangeStatus(peer)).automatic).toBe(true)
+  await service.updateActivity({ ...peer, visible: true })
+  expect((await service.roleActivity(peer))[0].unread).toBe(false)
   await study.tick()
   expect(calls).toHaveLength(3)
 })
 
 it('role exchange aborts on opt-out and rejects late replies, malformed output and overlapping calls', async () => {
-  await exchangePeer('belt', 'Forbo')
+  await exchangePeer('belt', 'Peer')
   await allowExchange(roleId, true)
   await allowExchange('belt', true)
   const started = Promise.withResolvers<void>()
@@ -905,8 +920,18 @@ it('runs opt-in self-study on idle, reviews, corrects and recalls only public no
   sources[0].snippet = 'R1 has a new housing'
   review = JSON.stringify({ decision: 'learn', fact: 'R1 has a new housing', evidence: [{ index: 0, quote: sources[0].snippet }] })
   expect((await again()).notes).toHaveLength(2)
+  const events = await service.roleActivity(ref)
+  expect(events).toMatchObject([
+    { kind: 'study', outcome: 'learned' },
+    { outcome: 'reviewed' },
+    { outcome: 'corrected', previous: 'R1 has two belts', fact: 'R1 has three belts', sources: [{}, {}] },
+    { outcome: 'learned', fact: 'R1 has a new housing' },
+  ])
+  expect(await service.studyStatus(ref)).not.toHaveProperty('history')
+  await Promise.all(events.slice(0, 2).map(e => service.updateActivity({ ...ref, read: [e.id] })))
   await ctx.fiber.dispose()
   await boot()
+  expect((await service.roleActivity(ref)).map(e => e.unread)).toEqual([false, false, true, true])
   expect(await service.studyNow(ref)).toBe(false)
   expect((await service.studyStatus({ roleId: 'other' })).notes).toEqual([])
   const { sessionId } = await service.openTraining(ref)
@@ -941,9 +966,13 @@ it('self-study stops on activity, does not commit late results, and diagnoses mi
   await running
   expect(signal.aborted).toBe(true)
   expect(await service.studyStatus(ref)).toMatchObject({ notes: [], outcome: 'interrupted' })
+  expect(await service.roleActivity(ref)).toEqual([])
+  await service.updateActivity({ ...ref, visible: false })
   const file = await service.readDocument(ref)
   await service.deleteRole({ roleId, expectedHash: file!.hash })
   expect(service.index.study.get(roleId)).toBeUndefined()
+  expect(service.index.activity.get(roleId)).toBeUndefined()
+  await expect(service.updateActivity({ ...ref, visible: true })).rejects.toThrow()
 })
 
 it('moves a legacy training sandbox on the next question and supplies actual local evidence', async () => {

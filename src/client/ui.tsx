@@ -58,6 +58,7 @@ export interface Ui {
     method: K,
     ...args: Parameters<RoleTeamRpc[K]>
   ): ReturnType<RoleTeamRpc[K]>
+  appendTrainingDraft?(binding: SessionReference['binding'], text: string): boolean
   prefillTrainingDraft(binding: SessionReference['binding'], draft: PromoteDebriefDraft): void
   sendTrainingMessage(sessionId: string, text: string, signal?: AbortSignal): Promise<void>
   waitTrainingSession(sessionId: string, signal?: AbortSignal): Promise<'running' | 'idle' | 'input-required'>

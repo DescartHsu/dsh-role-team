@@ -4,6 +4,14 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0-dsh04.8] - Unreleased
+
+### Added
+
+- Show independent discussions, study notes, reviews and corrections in role coaching chats. Browse unread activity, filter by type, inspect sources and draft follow-up questions.
+- Store per-role visibility and read receipts separately from chat history. Both participants can review a discussion without changing each other's read status.
+- Check staged content, distribution files, release notes and packaged artifacts for sensitive information before release.
+
 ## [0.7.0-dsh04.7] - 2026-12-29
 
 ### Added

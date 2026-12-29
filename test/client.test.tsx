@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
+import { ActivityProvider, ActivityTail, ActivityTimeline, ActivityToggle, ActivityBadge } from '../src/client/roles/ActivityTimeline.js'
 import { RoleLibrary } from '../src/client/roles/RoleLibrary.js'
 import { createContext, useContext, useState, type ComponentType, type ComponentProps, type ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -728,7 +729,7 @@ it('uploads a role avatar from the profile and updates only the matching list it
   })
   const { avatar, drawImage, close, restore } = mockAvatarUpload()
   try {
-    harness(call).mount(<RoleLibrary roles={[{ id: 'author', name: 'Author', revision: 1 }, { id: 'belt', name: 'Forbo', revision: 1 }]} changed={() => {}} />)
+    harness(call).mount(<RoleLibrary roles={[{ id: 'author', name: 'Author', revision: 1 }, { id: 'belt', name: 'Peer', revision: 1 }]} changed={() => {}} />)
     await screen.findByText('Original')
     await screen.findByText('stream:s')
     const file = document.querySelector<HTMLInputElement>('.rt-avatar-editor input')!
@@ -741,7 +742,7 @@ it('uploads a role avatar from the profile and updates only the matching list it
     expect(close).toHaveBeenCalledOnce()
     expect(call).toHaveBeenCalledWith('setRoleAvatar', { roleId: 'author', avatar })
     expect(screen.getByRole('button', { name: 'Author' }).querySelector('img')?.src).toBe(avatar)
-    expect(screen.getByRole('button', { name: 'Forbo' }).querySelector('img')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Peer' }).querySelector('img')).toBeNull()
     expect(document.querySelector('.rt-transcript[data-role-avatar]')).toBeTruthy()
     fireEvent.click(screen.getByText(en.ui.avatarRemove))
     await screen.findByText(en.ui.avatarUpload)
@@ -1420,7 +1421,7 @@ it('routes preview gestures to the originating session before native actions run
       <button tabIndex={0} onClick={() => observed.push(targetId(activate.mock.lastCall![0]))}>File</button>
       <button type="button" className="_xyz_fileMention _xyz_fileLink" title="docs/spec.md"
         onClick={() => observed.push('md:' + targetId(activate.mock.lastCall![0]))}>MarkdownFile</button>
-      <a href="file:///Users/zjx/project/seo-digicam-spec.md#L12-L20">LocalFileUrl</a>
+      <a href="file:///Users/demo/project/example.md#L12-L20">LocalFileUrl</a>
     </div>
   )
   const view = render(<Client.Provider value={ui}><SessionPane target={child} /></Client.Provider>)
@@ -1433,7 +1434,7 @@ it('routes preview gestures to the originating session before native actions run
   expect(activate.mock.calls).toEqual([[child], [child], [child], [child]])
   expect(observed).toEqual(['member-session', 'member-session', 'md:member-session'])
   fireEvent.click(screen.getByText('LocalFileUrl'))
-  expect(openFile).toHaveBeenCalledWith(child, '/Users/zjx/project/seo-digicam-spec.md', 12)
+  expect(openFile).toHaveBeenCalledWith(child, '/Users/demo/project/example.md', 12)
   view.unmount()
   expect(leave).toHaveBeenCalledWith('member-session')
 })
@@ -3114,17 +3115,85 @@ it('lets users configure default model and default permission when creating a ro
   )
 })
 
+it('shows role activity between native turns, filters cards and only drafts a follow-up', async () => {
+  let visible = true
+  const read = new Set<string>()
+  const events = [
+    { id: 's', kind: 'study', at: 10, topic: 'Older', outcome: 'snapshot', fact: 'Saved note' },
+    { id: 'e', kind: 'exchange', at: 30, from: 'author', to: 'peer', automatic: true, status: 'completed',
+      sender: 'Author', recipient: 'Peer', question: 'Is it correct?', answer: 'See the chart', conclusion: 'Review',
+      check: 'conflict', evidence: { url: 'https://example.org/proof', quote: 'Chart one' } },
+    { id: 'c', kind: 'study', at: 50, topic: 'Revision', outcome: 'corrected', previous: 'Old fact', fact: 'New fact' },
+  ]
+  const call = vi.fn(async (m: string, input: { roleId: string; read?: string[]; visible?: boolean }) => {
+    if (m === 'activityIndex') return [{ roleId: 'author', visible, unread: visible ? events.length - read.size : 0, revision: String(read.size) }]
+    if (m === 'roleActivity') return events.map(e => ({ ...e, unread: !read.has(e.id) }))
+    if (m === 'updateActivity') {
+      visible = input.visible ?? visible
+      input.read?.forEach(id => read.add(id))
+      return true
+    }
+    return null
+  })
+  const h = harness(call)
+  const append = vi.fn(() => true)
+  h.ui.appendTrainingDraft = append
+  const entries = [20, 40].map((time, turn) => ({ event: { type: 'turn/start', seq: turn + 1, time, data: { turn } } }))
+  const reference = { sessionId: 's', binding: { eventSource: { subscribe: () => () => {}, getSnapshot: () => ({ entries }) } } } as unknown as SessionReference
+  h.mount(<ActivityProvider>
+    <ActivityToggle roleId="author" /><ActivityBadge roleId="author" />
+    <ActivityTimeline roleId="author" reference={reference}>
+      <section aria-label="first"><ActivityTail sessionId="s" turn={0} /></section>
+      <section aria-label="next"><ActivityTail sessionId="s" turn={1} /></section>
+      <section aria-label="other"><ActivityTail sessionId="other" turn={0} /></section>
+    </ActivityTimeline>
+  </ActivityProvider>)
+  const first = within(screen.getByLabelText('first'))
+  const question = await first.findByText('Is it correct?')
+  expect(screen.getByTitle(en.ui.activityUnread).textContent).toBe('3')
+  expect(screen.getByLabelText('other').childElementCount).toBe(0)
+  expect(screen.getByLabelText('next').textContent).toContain('New fact')
+  expect(screen.getByText(/Earlier activity/)).toBeTruthy()
+  fireEvent.click(question)
+  await waitFor(() => expect(read.has('e')).toBe(true))
+  expect(first.getByRole('link').getAttribute('href')).toBe('https://example.org/proof')
+  await waitFor(() => expect(screen.getByTitle(en.ui.activityUnread).textContent).toBe('2'))
+  await waitFor(() => expect(screen.getByText(/Unread 2/)).toBeTruthy())
+  fireEvent.click(screen.getByText(/Unread 2/))
+  expect(screen.getByText(en.ui.activityRecent)).toBeTruthy()
+  expect(screen.queryByText('Is it correct?')).toBeNull()
+  expect(screen.getByText('New fact')).toBeTruthy()
+  fireEvent.click(screen.getByText(en.ui.activityChat))
+  expect(screen.queryByText('Is it correct?')).toBeNull()
+  fireEvent.click(screen.getByText(en.ui.activityStudy))
+  expect(screen.queryByText('Is it correct?')).toBeNull()
+  expect(screen.getByText('Saved note')).toBeTruthy()
+  fireEvent.click(screen.getByText(en.ui.activityReview))
+  expect(screen.queryByText('Saved note')).toBeNull()
+  expect(screen.getByText('New fact')).toBeTruthy()
+  fireEvent.click(screen.getByText(en.ui.activityExchange))
+  fireEvent.click(screen.getByText('Is it correct?'))
+  fireEvent.click(screen.getByRole('button', { name: en.ui.activityFollow }))
+  expect(append).toHaveBeenCalledWith(reference.binding, expect.stringContaining('See the chart'))
+  expect(h.ui.sendTrainingMessage).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText(en.ui.activityRead))
+  await waitFor(() => expect(screen.queryByTitle(en.ui.activityUnread)).toBeNull())
+  fireEvent.click(screen.getByRole('checkbox', { name: en.ui.activityVisible }))
+  await waitFor(() => expect(screen.queryByText(en.ui.activityChat)).toBeNull())
+  expect(call.mock.calls.every(([method]) => ['getRoleAvatar', 'activityIndex', 'roleActivity', 'updateActivity'].includes(method))).toBe(true)
+})
+
 it('controls role exchange without a team, selects a peer, sets the limit, and displays the reply', async () => {
   let settings = { enabled: false, automatic: false, dailyLimit: 3 }
   let history: unknown[] = []
   const call = vi.fn(async (method: string, input?: typeof settings) => {
     if (method === 'readDocument') return { text: serializeMarkdown({ id: 'author', name: 'Author' }, 'Original'), hash: 'a'.repeat(64) }
     if (method === 'exchangeStatus') return {
-      ...settings, history, peers: [{ id: 'belt', name: 'Forbo', automatic: false }], available: 2, running: false,
+      ...settings, history, peers: [{ id: 'belt', name: 'Peer', automatic: false }], available: 2, running: false,
     }
     if (method === 'configureExchange') { settings = { ...settings, ...input }; return true }
     if (method === 'exchangeNow') {
-      history = [{ id: 'one', sender: 'Author', recipient: 'Forbo', at: Date.now(), status: 'completed',
+      history = [{ id: 'one', sender: 'Author', recipient: 'Peer', at: Date.now(), status: 'completed',
         question: 'Compare R2', answer: 'Review the splice', conclusion: 'More evidence needed', check: 'uncertain' }]
       return 'completed'
     }

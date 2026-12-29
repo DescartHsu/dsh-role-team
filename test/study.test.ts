@@ -4,9 +4,9 @@ import { assess, publicTopics } from '../src/host/training/study-research.js'
 
 it('filters paths, contact data and likely secrets before issuing automatic queries', () => {
   expect(publicTopics(JSON.stringify({ topics: [
-    'Habasit 输送带 产品手册', 'D:\\资料\\项目', 'private@example.test', '手机号 13812345678',
-    '密钥 abcdefg', 'https://example.test', 'Habasit 输送带 产品手册', 'food safety standards',
-  ] }))).toEqual(['Habasit 输送带 产品手册', 'food safety standards'])
+    '示例产品 维修手册', 'D:\\资料\\项目', 'private@example.test', '手机号 ' + '1'.repeat(11),
+    '密钥 abcdefg', 'https://example.test', '示例产品 维修手册', 'food safety standards',
+  ] }))).toEqual(['示例产品 维修手册', 'food safety standards'])
 })
 
 it('counts distinct questions, gives recent interests priority, and ages out old directions', () => {

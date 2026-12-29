@@ -1,6 +1,6 @@
 {
   "name": "@descart/dsh-role-team",
-  "version": "0.7.0-dsh04.7",
+  "version": "0.7.0-dsh04.8",
   "description": "DSH 0.4.0-rc.1 fork. Federated multi-root multi-agent team workbench with arbitrary-depth org trees, one-hop department encapsulation, Team Charter and Scoped Briefs, plain-text Markdown role library, layered scenario-triggered memory, and temporary seats for DeepSeek Harness.",
   "type": "module",
   "engines": {
@@ -125,7 +125,8 @@
     "build": "tsdown && tsc -p tsconfig.types.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "prepack": "npm run build",
+    "prepack": "npm run build && npm run release:check",
+    "release:check": "node scripts/check-release.mjs",
     "prebuild": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\"",
     "pretest": "npm run build"
   },

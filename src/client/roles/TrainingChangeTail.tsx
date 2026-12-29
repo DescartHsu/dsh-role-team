@@ -3,6 +3,7 @@ import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { useMemo, useSyncExternalStore } from 'react'
 import { trainingChanges, type Receipt } from './training-change-events.js'
 import type { Ui } from '../ui.js'
+import { ActivityTail } from './ActivityTimeline.js'
 import { DiffLines, fieldLabels } from './RoleDiffView.js'
 
 type Tail = PropsRuntime<'conversation.chat.turnTail'>
@@ -35,13 +36,16 @@ export function TrainingChangeCard({ receipts, t, language = 'en' }: Pick<Ui, 't
 }
 
 export function registerTrainingChangeTail(ctx: Context, ui: Pick<Ui, 't' | 'language'>) {
-  function TrainingTail({ turn, useChat }: Tail) {
+  function TrainingTail({ turn, useChat, sessionId }: Tail) {
     const native = useChat(s => s.nodes.turnDataSource(turn.turn, 'tool-call'))
     const hidden = useChat(s => s.nodes.turnDataSource(turn.turn, 'role-team-training-change'))
     const calls = useSyncExternalStore(native.subscribe, native.getSnapshot, native.getSnapshot)
     const changes = useSyncExternalStore(hidden.subscribe, hidden.getSnapshot, hidden.getSnapshot)
     const receipts = useMemo(() => trainingChanges(calls.map(call => call.root), changes), [calls, changes])
-    return <TrainingChangeCard receipts={receipts} t={ui.t} language={ui.language} />
+    return <>
+      <TrainingChangeCard receipts={receipts} t={ui.t} language={ui.language} />
+      <ActivityTail turn={turn.turn} sessionId={sessionId} />
+    </>
   }
   function TailSlot(props: Tail) {
     return props.sessionId.startsWith('rt-training-') ? <TrainingTail {...props} /> : null

@@ -6,6 +6,7 @@ import { isHumanInputSource } from '../../shared/message-taxonomy.js'
 import type { TeamRuntime } from '../team-runtime/index.js'
 import type { Index } from '../storage/index.js'
 import { classify, interests, recentSignals } from './study-habits.js'
+import { recordStudy } from './activity.js'
 import { planStudy, research } from './study-research.js'
 
 type Row = IndexRecord<'role_study'>
@@ -43,7 +44,7 @@ export class RoleStudy {
 
   status(roleId: string) {
     const row: Row = this.runtime.index.study.get(roleId) ?? { roleId, enabled: false, topics: [], notes: [], cursor: 0 }
-    const { signals: _, ...publicRow } = row
+    const { signals: _, history: _history, ...publicRow } = row
     return { ...publicRow, running: this.task?.roleId === roleId,
       focus: interests(row), hasSignals: recentSignals(row).length > 0 }
   }
@@ -133,7 +134,8 @@ export class RoleStudy {
       const notes = updated
         ? [updated, ...start.notes.filter(n => n.topic !== topic || n.fact !== old?.fact)].slice(0, 32)
         : start.notes
-      return { ...start, topics, cursor: cursor + 1, profile, focusKey, notes, lastTopic: topic, outcome: result.outcome }
+      const history = recordStudy(start, topic, result.outcome, result.note)
+      return { ...start, topics, cursor: cursor + 1, profile, focusKey, notes, lastTopic: topic, outcome: result.outcome, history }
     }
     const next = await perform().catch(() => ({ ...start, outcome: 'noModel' as const }))
     await this.runtime.ordered(key, async () => {

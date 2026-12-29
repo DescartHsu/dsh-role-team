@@ -28,7 +28,16 @@ export const studyNote = finding.extend({
   previous: finding.optional(),
   disputed: z.boolean().optional(),
 })
+export const studyEvent = z.strictObject({
+  id: z.string(), at: z.int(), topic: studyTopic,
+  outcome: z.enum(['snapshot', 'learned', 'reviewed', 'corrected', 'uncertain', 'disputed']),
+  fact: finding.shape.fact.optional(),
+  previous: finding.shape.fact.optional(),
+  sources: finding.shape.sources.optional(),
+})
+export type StudyEvent = z.infer<typeof studyEvent>
 export const studyRecord = studySettings.extend({
+  history: z.array(studyEvent).max(32).optional(),
   topics: z.array(studyTopic).max(8),
   profile: z.string().optional(),
   signals: z.array(studySignal).max(24).optional(),

@@ -116,6 +116,12 @@ function mount(ctx: Context) {
         return unwrap(await remote.catalog())
       },
     },
+    appendTrainingDraft(binding, text) {
+      const input = ctx.get('conversation')?.input
+      if (input?.requestDraftInitialization(binding, { prompt: text, whenDraftExists: 'append' }) !== 'applied') return false
+      requestAnimationFrame(() => input.for?.(binding.ctx)?.focus?.())
+      return true
+    },
     prefillTrainingDraft: (binding, draft) => prefillReviewDraft(ctx, binding, draft, t),
     async sendTrainingMessage(sessionId, text, signal) {
       unwrap(await sessionRemote().prompt({

@@ -40,7 +40,7 @@ This fork of [upstream v0.7.0](https://github.com/ZhangjiaxinGZS/dsh-role-team/t
 ![dsh-role-team multi-column federated workbench with live org tree and team panels](docs/assets/en/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.7
+dsh plugin --profile desktop add @descart/dsh-role-team@latest
 ```
 
 > Web/Desktop profile flags, Mainland China mirror, isolated local build, and lossless `0.6.x` migration are in [Quick Start & Upgrade](#quick-start--upgrade).
@@ -267,10 +267,18 @@ There is no universal topology (forcing 3 layers onto 12 independent tasks slowe
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.7.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.8.tgz
 ```
 
 Set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. The plugin applies the folder on your next question, including chats in legacy automatic sandboxes. Start a new chat if a legacy conversation already has a different custom directory. The model receives a partial file listing and relevant text excerpts. PDF and Office documents require available document tools. Clear the field to give each new session its own folder.
+
+### Coaching activity (0.7.0-dsh04.8)
+
+Filter the chat by All, My chat, Study, Discussions or Corrections. Cards appear after the relevant turn. Expand earlier activity or select the unread summary to catch up. Opening a card marks it read for the current role only. Either participant can mark all their own cards read.
+
+- Expand a card to see questions, replies, reviews, excerpts and links. Disputed claims and completed corrections are labeled separately. Follow up appends a quoted record to the current draft. Only sending the draft calls the model. Displaying cards does not inject the activity log into model context.
+- Turn off **Show role activity in coaching chats** in Defaults to hide the timeline and badges for one role. Visibility defaults to on. Self-study and automatic discussions still require separate opt-in.
+- The view spans coaching sessions and retains the latest 32 study entries and 12 completed discussions per role. Existing notes are shown without inventing past review events. The summary counts unread records. Background work requires DSH to be running.
 
 ### Role avatars (0.7.0-dsh04.7)
 
@@ -282,7 +290,7 @@ Thumbnails are keyed by role ID in the current DSH profile’s plugin storage. T
 
 Enable **Allow role exchange** under **Defaults** for both roles. No team is required. The switch defaults to off.
 
-- In a coaching chat, send a single line such as `/ask Forbo: Which splice fits a food-grade belt?` using the exact role name and 2–400 characters for the question. Or use **Start discussion** in Defaults. An empty recipient selects an opted-in role by specialty keywords. An empty question lets the sender choose a topic.
+- In a coaching chat, send a single line such as `/ask Reviewer: How can I verify the test results?` using the exact role name and 2–400 characters for the question. Or use **Start discussion** in Defaults. An empty recipient selects an opted-in role by specialty keywords. An empty question lets the sender choose a topic.
 - Enable **Discuss when idle** for both roles to allow an exchange after ten idle minutes and six hours since either role last participated. New agent activity interrupts the background discussion. Self-study is optional. With self-study on, an automatically proposed question can share one undisputed public note and recheck its existing public search topic.
 - The recipient answers and the sender reviews. A matching excerpt from another site and agreement on its interpretation are required to mark support or conflict. A disputed note is withheld for later review. Other results stay unverified.
 - Both roles can inspect their latest 12 discussions under Defaults or ask about their last discussion in coaching. Automatic recall uses only relevant, corroborated findings. Disabling stops exchange and recall but keeps history. Deleting a role removes its discussions.

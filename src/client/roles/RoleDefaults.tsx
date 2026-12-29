@@ -9,6 +9,7 @@ import {
 } from '../../shared/index.js'
 import { serializeMarkdown } from '../../shared/markdown.js'
 import { Modal, Notice, PathInput, useAction, useLoad, useUi, type Labels } from '../ui.js'
+import { ActivityToggle } from './ActivityTimeline.js'
 import { ExchangePanel } from './ExchangePanel.js'
 import { StudyPanel } from './StudyPanel.js'
 import type { Departure, ProfileGuard } from './DocumentEditor.js'
@@ -444,6 +445,7 @@ export function RoleDefaultsPanel({
           {t('save')}
         </button>
       </footer>
+      {file && <ActivityToggle key={'activity/' + roleId} roleId={roleId} />}
       {file && <StudyPanel key={roleId} roleId={roleId} />}
       {file && <ExchangePanel key={'exchange/' + roleId} roleId={roleId} />}
     </section>

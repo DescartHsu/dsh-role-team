@@ -32,9 +32,11 @@ jobs:
         if: github.ref_type == 'tag' || inputs.tag
         run: |
           test "$RELEASE_TAG" = "v$(node -p "require('./package.json').version")"
+      - run: npm run release:check -- --staged
       - run: npm ci
       - run: npm run build
       - run: npm run typecheck
+      - run: npm run release:check
       - run: npm --ignore-scripts test
       - name: Pack and publish verified assets
         if: github.ref_type == 'tag' || inputs.tag
@@ -46,14 +48,18 @@ jobs:
             archive="descart-dsh-role-team-$(node -p "require('./package.json').version").tgz"
             gh release download "$RELEASE_TAG" -p "$archive" -p SHA256SUMS.txt --clobber
             sha256sum -c SHA256SUMS.txt
+            gh release view "$RELEASE_TAG" --json body --jq .body > "$RUNNER_TEMP/release-notes.md"
+            npm run release:check -- --archive "$archive" --notes "$RUNNER_TEMP/release-notes.md"
           else
             archive=$(npm pack --ignore-scripts --silent)
+            awk '/^## \[/{ if (++n == 2) exit } n == 1' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+            npm run release:check -- --archive "$archive" --notes "$RUNNER_TEMP/release-notes.md"
             sha256sum "$archive" > SHA256SUMS.txt
             prerelease=false
             if [[ "$RELEASE_TAG" == *-* ]]; then
               prerelease=true
             fi
-            gh release create "$RELEASE_TAG" --prerelease="$prerelease" "$archive" SHA256SUMS.txt --verify-tag --generate-notes --title "$RELEASE_TAG"
+            gh release create "$RELEASE_TAG" --prerelease="$prerelease" "$archive" SHA256SUMS.txt --verify-tag --notes-file "$RUNNER_TEMP/release-notes.md" --title "$RELEASE_TAG"
           fi
           echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
       - name: Publish to npm with provenance

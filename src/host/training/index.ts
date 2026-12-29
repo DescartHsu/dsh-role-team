@@ -87,6 +87,7 @@ export class TrainingRuntime {
   async deleteRole(request: Input<'deleteRole'>) {
     const result = await this.roles.retireRole(request, this.current(request.roleId).length > 0)
     if (result.ok) {
+      if (this.index.activity.get(request.roleId)) await this.index.activity.delete(request.roleId)
       if (this.index.avatars.get(request.roleId)) await this.index.avatars.delete(request.roleId)
       if (this.index.study.get(request.roleId)) await this.index.study.delete(request.roleId)
       await this.endRoleTraining(request.roleId)

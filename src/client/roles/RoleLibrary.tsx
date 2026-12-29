@@ -1,3 +1,4 @@
+import { ActivityProvider, ActivityBadge } from './ActivityTimeline.js'
 import { AvatarEditor, RoleAvatar, saveRoleAvatar, useRoleAvatar } from './RoleAvatar.js'
 import { useMobileStack } from '../mobile.js'
 import { PaneDivider, paneStyle, usePaneWidths } from '../PaneDivider.js'
@@ -57,7 +58,7 @@ export function RoleLibrary({
     if (created && catalog.some((r) => r.id === created.id)) setCreated(undefined)
   }, [catalog, created])
   return (
-    <section className="rt-library">
+    <ActivityProvider><section className="rt-library">
       <div className="rt-library-grid">
         {(!mobile || listScreen) && <aside style={paneStyle(listSize.widths.list)} className="rt-rolelist rt-list" aria-label={t('rolesList')}>
           <header>
@@ -91,6 +92,7 @@ export function RoleLibrary({
               >
                 <RoleAvatar roleId={r.id} name={r.name} />
                 <ActivityLabel title={r.name} ids={r.trainingSessionIds ?? []} />
+                <ActivityBadge roleId={r.id} />
                 {mobile && <IconChevronRightOutlineRegular size={16} />}
               </button>
               <MoreMenu name={r.name} actions={{ deleteRole: () => setDeleting(r) }} />
@@ -168,7 +170,7 @@ export function RoleLibrary({
           }}
         />
       )}
-    </section>
+    </section></ActivityProvider>
   )
 }
 function RoleDetail({

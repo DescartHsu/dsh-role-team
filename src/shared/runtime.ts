@@ -3,6 +3,7 @@ import { BRIEF_RAW_LIMIT } from './brief-length.js'
 import { bilingual } from './role-diff.js'
 import { z } from 'zod'
 import { exchangeSettings, exchangeStatus, exchangeResult, exchangeQuestion } from './exchange.js'
+import { activityItem, activitySummary } from './activity.js'
 import { studyFocus, studySettings } from './study.js'
 import {
   fileId, memoryMeta, memoryWriteFields, roleMeta, roleAvatar,
@@ -170,12 +171,17 @@ export const runtimeMethods = {
     z.strictObject({ accepted: z.literal(true), sessionId: id }),
   ],
   listGenerations: [seat, z.array(indexRecords.seat_generations)],
+  activityIndex: [z.strictObject({}), z.array(activitySummary)],
+  roleActivity: [z.strictObject({ roleId: fileId }), z.array(activityItem).max(44)],
+  updateActivity: [z.strictObject({
+    roleId: fileId, visible: z.boolean().optional(), read: z.array(z.string().max(100)).max(44).optional(),
+  }), z.boolean()],
   getRoleAvatar: [z.strictObject({ roleId: fileId }), roleAvatar.nullable()],
   setRoleAvatar: [indexRecords.role_avatars.extend({ avatar: roleAvatar.nullable() }), z.boolean()],
   exchangeStatus: [z.strictObject({ roleId: fileId }), exchangeStatus],
   configureExchange: [exchangeSettings.extend({ roleId: fileId }), z.boolean()],
   exchangeNow: [z.strictObject({ roleId: fileId, peerId: fileId.optional(), question: exchangeQuestion.optional() }), exchangeResult],
-  studyStatus: [z.strictObject({ roleId: fileId }), indexRecords.role_study.omit({ signals: true }).extend({
+  studyStatus: [z.strictObject({ roleId: fileId }), indexRecords.role_study.omit({ signals: true, history: true }).extend({
     running: z.boolean(), focus: z.array(studyFocus), hasSignals: z.boolean(),
   })],
   clearStudyHabits: [z.strictObject({ roleId: fileId }), z.boolean()],

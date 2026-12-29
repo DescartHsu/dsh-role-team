@@ -28,6 +28,7 @@ import { SubagentPanel } from './SubagentPanel.js'
 import { useActivity } from './activity.js'
 
 import { useIsMobile } from '../mobile.js'
+import { ActivityTimeline } from '../roles/ActivityTimeline.js'
 import { useRoleAvatar } from '../roles/RoleAvatar.js'
 import { SessionCache } from './session-cache.js'
 import { extractDroppedFiles, handleChildFileDrop, isImageOnlyDrop } from './child-file-drop.js'
@@ -284,6 +285,7 @@ const BoundPane = memo(function BoundPane({
           value={{
             reference,
             formalSessionIds,
+            trainingRoleId,
             avatarRoleId: trainingRoleId ?? seat?.roleId,
             seat: readOnly ? undefined : seat,
             leaderSessionId,
@@ -301,6 +303,7 @@ const BoundPane = memo(function BoundPane({
   )
 })
 const PaneContext = createContext<{
+  trainingRoleId?: string
   avatarRoleId?: string | null
   formalSessionIds?: readonly string[]
   toolbarActions?: ReactNode
@@ -329,7 +332,7 @@ export function SessionChat(
     phase: 'active',
     onWorkspaceSelected: async () => {},
   } as const
-  const { reference, seat, leaderSessionId, readOnly, toolbarActions, chatHint, formalSessionIds, avatarRoleId } = useContext(PaneContext)!
+  const { reference, seat, leaderSessionId, readOnly, toolbarActions, chatHint, formalSessionIds, avatarRoleId, trainingRoleId } = useContext(PaneContext)!
   const avatar = useRoleAvatar(avatarRoleId)
   const tabs = props
     .useConversationViews((views) => views)
@@ -390,7 +393,12 @@ export function SessionChat(
           {toolbarActions}
         </div>}
         {chatHint && selected === 'chat' && <p className="rt-intro">{chatHint}</p>}
-        {viewingChildren ? <SubagentPanel parent={reference.sessionId}>{children}</SubagentPanel> : props.renderFactorySlot('conversation.content', factoryInput)}
+        {viewingChildren ? <SubagentPanel parent={reference.sessionId}>{children}</SubagentPanel>
+          : trainingRoleId && selected === 'chat'
+            ? <ActivityTimeline roleId={trainingRoleId} reference={reference}>
+                {props.renderFactorySlot('conversation.content', factoryInput)}
+              </ActivityTimeline>
+            : props.renderFactorySlot('conversation.content', factoryInput)}
       </div>
     </div>
   )

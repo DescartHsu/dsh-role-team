@@ -54,7 +54,7 @@ Instead, report them privately using either of the following channels:
 
 1. **GitHub Security Advisories (preferred)**: Open a private report at
    `https://github.com/ZhangjiaxinGZS/dsh-role-team/security/advisories/new`
-2. **Direct email**: Send details to `zhangjiaxingzs@foxmail.com` with the subject `[SECURITY] dsh-role-team: <short summary>`.
+2. **Direct email**: Use the address listed in the [upstream security policy](https://github.com/ZhangjiaxinGZS/dsh-role-team/blob/main/SECURITY.md) with the subject `[SECURITY] dsh-role-team: <short summary>`.
 
 Please include:
 - The affected `dsh-role-team` and DeepSeek Harness versions,

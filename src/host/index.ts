@@ -7,6 +7,7 @@ import type RemoteAccess from '@deepseek-ai/dsh-api-remote-access'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import { principalOf, Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import schema from '@deepseek-ai/schemastery'
+import { activityIndex, roleActivity, updateActivity } from './training/activity.js'
 import { ReleaseCheck } from './release-check.js'
 import { attachDshGo } from './dsh-go/index.js'
 import { FederationError } from '../shared/federation.js'
@@ -603,6 +604,26 @@ export default class RoleTeamService extends TypertRemoteService implements Role
       .list()
       .filter((g) => g.seatId === request.seatId)
       .sort((a, b) => a.generation - b.generation)
+  }
+
+  @Remote async activityIndex(input: Input<'activityIndex'>) {
+    runtimeMethods.activityIndex[0].parse(input)
+    await this.readyRuntime()
+    return activityIndex(this.index)
+  }
+  @Remote async roleActivity(input: Input<'roleActivity'>) {
+    const { roleId } = runtimeMethods.roleActivity[0].parse(input)
+    await this.readyRuntime()
+    return roleActivity(this.index, roleId)
+  }
+  @Remote async updateActivity(input: Input<'updateActivity'>) {
+    const request = runtimeMethods.updateActivity[0].parse(input)
+    const runtime = await this.readyRuntime()
+    return runtime.ordered('training/' + request.roleId, async () => {
+      if (!this.roles.published(request.roleId)) throw new Error('Role unavailable')
+      await updateActivity(this.index, request)
+      return true
+    })
   }
 
   @Remote async getRoleAvatar(input: Input<'getRoleAvatar'>) {

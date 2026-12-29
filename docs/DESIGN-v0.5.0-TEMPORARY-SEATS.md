@@ -70,21 +70,21 @@ Host 执行 promoteSeat（团队串行队列内原子完成）：
 
 ### 3.1 队长工具（仅 1 个：`add_team_member`）
 - **不额外增加 `list_available_roles` 工具**：避免膨胀队长工具列表。
-- **成员端隔离**：[src/host/isolation/index.ts](file:///Users/zjx/Desktop/code/dsh-插件开发/dsh-role-team/src/host/isolation/index.ts) 中 `team === 'member'` 彻底禁用 `add_team_member`（原生与 PTC 均屏蔽）。
+- **成员端隔离**：[src/host/isolation/index.ts](../src/host/isolation/index.ts) 中 `team === 'member'` 彻底禁用 `add_team_member`（原生与 PTC 均屏蔽）。
 - **参数设计**：
   - `source: 'library' | 'temporary'`
   - 当 `source === 'library'`：传 `roleId` 或 `name`（按角色库 `name` 忽略大小写精确匹配）；若未命中，错误信息中附带当前角色库可用角色名列表供队长核对。
   - 当 `source === 'temporary'`：必填 `name`（1–80 字，去首尾空格）；可选 `model`（`{ provider, model, reasoningEffort? }`），**未传时默认读取并继承队长当前实际使用的模型**。
 - **工具描述硬约束（中/英）**：明确规定“仅当用户明确提出补充成员或创建临时角色时调用；用户未提严禁调用、严禁擅自加人或主动提议”。
 
-### 3.2 数据模型与向后兼容（[src/shared/index.ts](file:///Users/zjx/Desktop/code/dsh-插件开发/dsh-role-team/src/shared/index.ts)）
+### 3.2 数据模型与向后兼容（[src/shared/index.ts](../src/shared/index.ts)）
 - `team_seats.roleId` 改为 `fileId.nullable()`（`null` 即代表本队临时空白角色，存量非空 `role_team.json` 100% 兼容、零迁移）。
 - 运行时通过统一的 `resolveSeatSnapshot(row)` 收口：
   - `row.roleId !== null`：沿用现有已发布角色快照逻辑。
   - `row.roleId === null`：构造轻量内存虚拟快照（`publishedRevision: 0`、`role.meta = { id: row.seatId, name: row.displayName }`、`role.body = ''`、`memories = []`）。
 - 模型记忆隔离：`selectSeatModel` 与 `observeSessions` 增加 `if (s.roleId)` 守卫，确保临时席位换模型只更新 `seat.selection`，绝不写入全局 `role_models`。
 
-### 3.3 新增 Host RPC（[src/shared/runtime.ts](file:///Users/zjx/Desktop/code/dsh-插件开发/dsh-role-team/src/shared/runtime.ts) & [src/host/team-runtime/index.ts](file:///Users/zjx/Desktop/code/dsh-插件开发/dsh-role-team/src/host/team-runtime/index.ts)）
+### 3.3 新增 Host RPC（[src/shared/runtime.ts](../src/shared/runtime.ts) & [src/host/team-runtime/index.ts](../src/host/team-runtime/index.ts)）
 1. **`renameSeat({ runId, seatId, displayName })`**
    - 串行队列 `this.ordered(runId)` 内校验：`run.status === 'active'`、`seat.roleId === null`（**严禁长期角色调用**）、`seat.status === 'active'`、`!seat.joining && !seat.removing`。
    - 仅更新 `seat.displayName`（1–80 字），**保持 `seat.nativeAgentName` 不变**（不打断在途 `send_message`，不重启子会话）。
@@ -95,19 +95,19 @@ Host 执行 promoteSeat（团队串行队列内原子完成）：
    - 调用 `roles.createRole(finalName, undefined, { defaultModel, defaultPermission })` 原子创建并发布 `rev-0001`；若命中 `duplicateRoleName` 重名冲突，直接返回冲突错误，**不改动任何席位状态**。
    - 成功后原地更新 `team_seats[seatId]`：`roleId = newRoleId`、`displayName = finalName`、`adoptedRoleRev = 1`、`adoptedMemoryRev = 1`、`pendingRoleRev = null`、`pendingMemoryRev = null`，保留 `currentSessionId` / `currentGeneration` / `nativeAgentName` 不变。
 
-### 3.4 团队复盘增强（[src/host/training/team-review.ts](file:///Users/zjx/Desktop/code/dsh-插件开发/dsh-role-team/src/host/training/team-review.ts)）
+### 3.4 团队复盘增强（[src/host/training/team-review.ts](../src/host/training/team-review.ts)）
 1. 将 `overviewOutput.seats[].roleId` 的 JSON Schema 改为 `{ oneOf: [{ type: 'string' }, { type: 'null' }] }`，避免团队存在临时席位时调用 `inspect_team_overview` 触发 Schema 校验失败。
 2. 为 `read_team_transcript` 增加可选参数 `generation?: number`（默认当前代次），确保临时席位即便在队内曾被重置，也能完整回读历史代次的工作记录。
 
 ### 3.5 客户端交互与草稿预填（`src/client/`）
-- **[Workbench.tsx](file:///Users/zjx/Desktop/code/dsh-插件开发/dsh-role-team/src/client/workbench/Workbench.tsx)**：
+- **[Workbench.tsx](../src/client/workbench/Workbench.tsx)**：
   - `SeatLabel`：仅对 `seat.roleId === null` 显示低调 `临时` 角标。
   - `MemberBar` `...` / 右键菜单：
     - 长期席位（`seat.roleId !== null`）：保持原样（`去角色库培养` / `重置会话` / `移除成员`），**无重命名**。
     - 临时席位（`seat.roleId === null`）：显示 `重命名`（仅活跃席位）、`沉淀为长期角色`（活跃与归档团队均可用）、`重置会话`、`移除成员`。
   - `SeatRenameModal`：轻量改名弹窗（1–80 字，回车提交）。
   - `SeatPromoteModal`：无冲突时直接按当前名称确认沉淀；与现有角色库重名时内联提示并展示改名输入。
-- **[registration.tsx](file:///Users/zjx/Desktop/code/dsh-插件开发/dsh-role-team/src/client/registration.tsx) / [App.tsx](file:///Users/zjx/Desktop/code/dsh-插件开发/dsh-role-team/src/client/App.tsx) / [coach-roundtrip.ts](file:///Users/zjx/Desktop/code/dsh-插件开发/dsh-role-team/src/client/coach-roundtrip.ts)**：
+- **[registration.tsx](../src/client/registration.tsx) / [App.tsx](../src/client/App.tsx) / [coach-roundtrip.ts](../src/client/coach-roundtrip.ts)**：
   - 封装 `prefillTrainingDraft(binding, prompt)` 调用 DSH 原生 `ctx.conversation.input.requestDraftInitialization(binding, { prompt, whenDraftExists: 'replace' })`。
   - 沉淀成功后：`createTraining({ roleId: newRoleId, mode: 'debrief', sourceRunId: runId })` → retain 新会话 → 预填 `buildPromoteDebriefPrompt(...)` 到输入框草稿 → 跳转角色库并携带 `coachReturn`（顶部展示「← 返回团队」）。
   - **预填提示词硬约束**：
