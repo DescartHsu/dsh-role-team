@@ -40,7 +40,7 @@ This fork of [upstream v0.7.0](https://github.com/ZhangjiaxinGZS/dsh-role-team/t
 ![dsh-role-team multi-column federated workbench with live org tree and team panels](docs/assets/en/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.6
+dsh plugin --profile desktop add @descart/dsh-role-team@latest
 ```
 
 > Web/Desktop profile flags, Mainland China mirror, isolated local build, and lossless `0.6.x` migration are in [Quick Start & Upgrade](#quick-start--upgrade).
@@ -267,10 +267,16 @@ There is no universal topology (forcing 3 layers onto 12 independent tasks slowe
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.6.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.7.tgz
 ```
 
 Set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. The plugin applies the folder on your next question, including chats in legacy automatic sandboxes. Start a new chat if a legacy conversation already has a different custom directory. The model receives a partial file listing and relevant text excerpts. PDF and Office documents require available document tools. Clear the field to give each new session its own folder.
+
+### Role avatars (0.7.0-dsh04.7)
+
+Choose a picture when creating a role or open an existing role’s profile to upload, replace or remove it. Changes apply immediately in the role library, training conversations, team seats and role exchanges. Roles without a picture use their first initial. PNG, JPEG and WebP files up to 8 MB are center-cropped locally into 160 × 160 thumbnails.
+
+Thumbnails are keyed by role ID in the current DSH profile’s plugin storage. They stay out of role documents, snapshots and model prompts. Copying the role directory alone does not transfer avatars. Deleting a role removes its thumbnail.
 
 ### Independent role exchange (0.7.0-dsh04.6)
 

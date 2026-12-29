@@ -646,6 +646,33 @@ it('keeps a per-role workspace across restarts, overrides and fresh training ses
     .toBe(join(await realpath(folder), 'roles.training-sandboxes', id))
 })
 
+it('keeps a role avatar across restart, separate from documents, peers and other revisions', async () => {
+  const avatar = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACgAQAAAACjtFqAAAAAGUlEQVR4nO3BAQ0AAADCoPdP7ewBFAAAADcNIAABZ9loIwAAAABJRU5ErkJggg=='
+  const ref = { roleId }
+  await exchangePeer('belt', 'Forbo')
+  const original = await service.readDocument(ref)
+  await service.setRoleAvatar({ ...ref, avatar })
+  expect(await service.readDocument(ref)).toEqual(original)
+  expect(await service.getRoleAvatar({ roleId: 'belt' })).toBeNull()
+  await ctx.fiber.dispose()
+  await boot()
+  expect(await service.getRoleAvatar(ref)).toBe(avatar)
+  await service.saveDocument({ ...ref, text: role('rule-two'), expectedHash: original!.hash })
+  expect(await service.getRoleAvatar(ref)).toBe(avatar)
+  for (const invalid of ['https://example.com/a.png', 'data:image/svg+xml;base64,AAAA', avatar.slice(0, -12), avatar + 'A'.repeat(160000)]) {
+    await expect(service.setRoleAvatar({ ...ref, avatar: invalid })).rejects.toThrow()
+  }
+  expect(await service.getRoleAvatar(ref)).toBe(avatar)
+  await service.setRoleAvatar({ ...ref, avatar: null })
+  expect(await service.getRoleAvatar(ref)).toBeNull()
+  await service.setRoleAvatar({ ...ref, avatar })
+  await service.deleteRole({ ...ref, expectedHash: original!.hash })
+  expect(await service.getRoleAvatar(ref)).toBe(avatar)
+  await service.deleteRole({ ...ref, expectedHash: (await service.readDocument(ref))!.hash })
+  expect(await service.getRoleAvatar(ref)).toBeNull()
+  await expect(service.setRoleAvatar({ ...ref, avatar })).rejects.toThrow()
+})
+
 async function exchangePeer(id: string, name: string, summary = 'Food grade belt splicing') {
   const result = await service.saveDocument({ roleId: id, expectedHash: null, text: serializeMarkdown({
     id, name, summary, defaultModel: { provider: 'fixture', model: 'authoring' },

@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { exchangeSettings, exchangeStatus, exchangeResult, exchangeQuestion } from './exchange.js'
 import { studyFocus, studySettings } from './study.js'
 import {
-  fileId, memoryMeta, memoryWriteFields, roleMeta,
+  fileId, memoryMeta, memoryWriteFields, roleMeta, roleAvatar,
   teamBrief,
   briefSaveResult,
   indexRecords,
@@ -170,6 +170,8 @@ export const runtimeMethods = {
     z.strictObject({ accepted: z.literal(true), sessionId: id }),
   ],
   listGenerations: [seat, z.array(indexRecords.seat_generations)],
+  getRoleAvatar: [z.strictObject({ roleId: fileId }), roleAvatar.nullable()],
+  setRoleAvatar: [indexRecords.role_avatars.extend({ avatar: roleAvatar.nullable() }), z.boolean()],
   exchangeStatus: [z.strictObject({ roleId: fileId }), exchangeStatus],
   configureExchange: [exchangeSettings.extend({ roleId: fileId }), z.boolean()],
   exchangeNow: [z.strictObject({ roleId: fileId, peerId: fileId.optional(), question: exchangeQuestion.optional() }), exchangeResult],

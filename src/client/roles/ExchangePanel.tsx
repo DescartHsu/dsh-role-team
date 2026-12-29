@@ -1,3 +1,4 @@
+import { RoleAvatar } from './RoleAvatar.js'
 import { useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ExchangeResult } from '../../shared/exchange.js'
@@ -83,7 +84,9 @@ export function ExchangePanel({ roleId }: { roleId: string }) {
       {history.length > 0 && <strong>{t('exchangeHistory')}</strong>}
       {history.map((d, i) => (
         <details key={d.id}>
-          <summary>{d.sender} → {d.recipient} · {new Date(d.at).toLocaleString()}</summary>
+          <summary>
+            {d.from && <RoleAvatar roleId={d.from} name={d.sender} />}{d.sender} → {d.to && <RoleAvatar roleId={d.to} name={d.recipient} />}{d.recipient} · {new Date(d.at).toLocaleString()}
+          </summary>
           <small>{d.automatic ? t('exchangeAuto') : t('exchangeManual')} · {
             i === 0 && data.running ? t('exchangeRunning') : t(`exchange_${d.status}`)}</small>
           {d.shared && <p>{d.shared.fact}<small>{d.shared.source.quote} · {d.shared.source.url}</small></p>}

@@ -605,6 +605,29 @@ export default class RoleTeamService extends TypertRemoteService implements Role
       .sort((a, b) => a.generation - b.generation)
   }
 
+  @Remote async getRoleAvatar(input: Input<'getRoleAvatar'>) {
+    const { roleId } = runtimeMethods.getRoleAvatar[0].parse(input)
+    await this.readyRuntime()
+    return this.index.avatars.get(roleId)?.avatar ?? null
+  }
+
+  @Remote async setRoleAvatar(input: Input<'setRoleAvatar'>) {
+    const { roleId, avatar } = runtimeMethods.setRoleAvatar[0].parse(input)
+    const runtime = await this.readyRuntime()
+    return runtime.ordered('training/' + roleId, async () => {
+      if (!this.roles.published(roleId)) throw new Error('Role unavailable')
+      if (avatar === null) {
+        if (this.index.avatars.get(roleId)) await this.index.avatars.delete(roleId)
+      } else {
+        const bytes = Buffer.from(avatar.slice('data:image/png;base64,'.length), 'base64')
+        if (!bytes.subarray(-12).equals(Buffer.from('0000000049454e44ae426082', 'hex')))
+          throw new Error('Incomplete PNG')
+        await this.index.avatars.put({ roleId, avatar })
+      }
+      return true
+    })
+  }
+
   @Remote async exchangeStatus(input: Input<'exchangeStatus'>) {
     const { roleId } = runtimeMethods.exchangeStatus[0].parse(input)
     return (await this.readyRuntime()).exchange.status(roleId)

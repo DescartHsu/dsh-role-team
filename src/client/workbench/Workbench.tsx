@@ -1,3 +1,4 @@
+import { RoleAvatar } from '../roles/RoleAvatar.js'
 import { useMobileStack } from '../mobile.js'
 import { policyEditorTemplates } from '../../shared/policy-editor-templates.js'
 import type { LeaderPolicy } from '../../shared/index.js'
@@ -1366,6 +1367,7 @@ function SeatLabel({ seat, active, showUnread, treeBadge, extraWorkingIds }: {
   const leader = seat.parentSeatId === null
   return <>
     <span className="rt-seat-dot" data-status={active ? status === 'seatUnread' ? 'seatIdle' : status : 'archived'} role="img" aria-label={t(status)} title={t(status)} />
+    {seat.roleId && <RoleAvatar roleId={seat.roleId} name={seat.displayName} />}
     <span className="rt-seat-name" data-unread={status === 'seatUnread' || undefined} title={seat.displayName}>{seat.displayName}</span>
     {seat.roleId === null && <small className="rt-temp-badge">{t('temporarySeat')}</small>}
     {(leader || treeBadge) && <span className="rt-lead-badge">{t(treeBadge ?? 'leader')}</span>}
@@ -1382,6 +1384,7 @@ function ColumnHead({ seat, active, manager, focused, extraWorkingIds }: {
   return <button type="button" className="rt-column-head" aria-pressed={focused}
     title={seat.displayName + ' · ' + statusLabel}>
     <span className="rt-seat-dot" aria-hidden data-status={active ? status : 'archived'} />
+    {seat.roleId && <RoleAvatar roleId={seat.roleId} name={seat.displayName} />}
     <span className="rt-seat-name">{seat.displayName}</span>
     {badge && <span className="rt-lead-badge">{t(badge)}</span>}
   </button>

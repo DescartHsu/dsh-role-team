@@ -36,7 +36,7 @@
 ![dsh-role-team 多栏联邦团队工作台：同屏并行推进多层组织、实时成员结构与四标签团队面板](docs/assets/zh/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.6
+dsh plugin --profile desktop add @descart/dsh-role-team@latest
 ```
 
 > 中国大陆加速镜像、Web / Desktop 分端安装、本地源码隔离试跑及 `0.6.x` 一键迁移，见文末 [快速开始与升级迁移](#快速开始与升级迁移)。
@@ -282,10 +282,16 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.6.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.7.tgz
 ```
 
 新建角色时或在「角色设定 → 默认配置」中设置「培养工作目录」，选择角色库以外的已有文件夹。插件从下一次提问开始使用该目录，支持从旧版自动沙箱切换。旧版中已指定其他目录的会话请点「新对话」。插件会向模型提供部分文件名及相关文本摘录，PDF 和 Office 文档需由模型调用可用工具查阅。清空设置后，每次新建对话会分配独立目录。
+
+### 角色头像（0.7.0-dsh04.7）
+
+新建角色时可以选头像。已有角色进入「角色库与培养」→ 选择角色 →「角色设定」→「档案」，即可上传、更换或移除头像。更改立即保存，不需要新建对话。支持 8 MB 以内的 PNG、JPG 和 WebP，图片会在本机居中裁剪成 160 × 160 的正方形缩略图。
+
+角色列表、培养对话、团队成员和角色交流记录按角色 ID 显示头像。未设置时用名称首字代替。缩略图保存在当前 DSH 配置的插件存储中，不写入角色档案、历史快照或模型提示。单独复制角色目录不会带走头像，删除角色时会清除头像。
 
 ### 独立角色交流（0.7.0-dsh04.6）
 

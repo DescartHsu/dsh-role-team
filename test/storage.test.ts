@@ -16,12 +16,13 @@ it('validates native table updates and restores a pinned seat after reopening', 
     await ctx.plugin(Json, { root })
     await ctx.plugin(Domains, { backend: 'json' })
     // Simulate an upgrade from a profile created before the optional study table existed.
-    const { role_study: _, role_exchange: _exchange, role_discussions: _discussions, ...legacy } = teamDomain.tables
+    const { role_avatars: _avatars, role_study: _, role_exchange: _exchange, role_discussions: _discussions, ...legacy } = teamDomain.tables
     const first = await ctx.storageDomain.open(Domains.defineDomain({ name: teamDomain.name, version: 1, tables: legacy }))
     await first.table('role_models').put('review', { roleId: 'review', selection: { provider: 'fixture', model: 'demo' } })
     await first.close()
     const domain = await ctx.storageDomain.open(teamDomain)
     expect(domain.table('role_models').get('review')?.selection.model).toBe('demo')
+    expect(domain.table('role_avatars').get('review')).toBeUndefined()
     expect(domain.table('role_study').get('review')).toBeUndefined()
     const repo = repository(domain)
     await repo.runs.put({

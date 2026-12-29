@@ -4,6 +4,12 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0-dsh04.7] - Unreleased
+
+### Added
+
+- Per-role avatars with local image cropping, initial-based fallbacks and independent storage. Upload at creation or change and remove from the profile. Role lists, training conversations, team seats and exchanges share the same portrait.
+
 ## [0.7.0-dsh04.6] - 2026-12-29
 
 ### Added

@@ -1,3 +1,4 @@
+import { AvatarEditor } from './RoleAvatar.js'
 import { roleDiff } from '../../shared/role-diff.js'
 import { RoleDiffView } from './RoleDiffView.js'
 import {
@@ -218,6 +219,7 @@ export function Documents({
       )}
       {panel.mode === 'read' && tab === 'profile' && role.data?.profile && (
         <article className="rt-profile-text" onDoubleClick={edit}>
+          {role.data.file && <AvatarEditor key={roleId} roleId={roleId} name={role.data.profile.meta.name} />}
           <ProfileFields {...role.data.profile} />
         </article>
       )}

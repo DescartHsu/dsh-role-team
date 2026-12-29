@@ -1,3 +1,4 @@
+import { RoleAvatar } from '../roles/RoleAvatar.js'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import type { Input } from '../../shared/runtime.js'
 import type { RoleTeamRpc } from '../../shared/index.js'
@@ -691,6 +692,7 @@ function Editor(props: EditorProps) {
                 }} /></span>
             ) : (
               <button type="button" className="rt-chip rt-live-name" {...dragging(item)} onDoubleClick={() => setSelected(id)}>
+                {seat.roleId && <RoleAvatar roleId={seat.roleId} name={displayName} />}
                 <span className="rt-seat-name">{displayName}</span>
               </button>
             )}

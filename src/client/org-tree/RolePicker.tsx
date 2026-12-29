@@ -1,3 +1,4 @@
+import { RoleAvatar } from '../roles/RoleAvatar.js'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useUi } from '../ui.js'
@@ -192,7 +193,7 @@ export function RolePicker({
             onFocus={(event) => showDuty(role.id, event.currentTarget)}
             onClick={() => onPick(role)}
           >
-            + {role.name}
+            <RoleAvatar roleId={role.id} name={role.name} /> + {role.name}
           </button>
         ))}
         {!matches.length && (

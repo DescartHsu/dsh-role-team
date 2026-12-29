@@ -503,6 +503,33 @@ body.rt-resizing, body.rt-resizing * {
   gap: 4px;
   margin-inline-start: auto;
 }
+.rt-rolelist .rt-list-row > button:first-child { display: flex; align-items: center; gap: 6px; }
+.rt-rolelist .rt-activity-label { flex: 1; gap: 3px; }
+.rt-rolelist .rt-activity-slot:empty { display: none; }
+.rt-avatar {
+  display: inline-grid; place-items: center; vertical-align: middle; flex: none;
+  width: 24px; height: 24px; border-radius: 50%; overflow: hidden;
+  font-size: 12px; font-weight: 600; line-height: 1; color: white;
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+}
+.rt-avatar[data-initial]::before { content: attr(data-initial); }
+.rt-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rt-rolelist .rt-avatar { width: 28px; height: 28px; font-size: 14px; }
+.rt-role-item .rt-avatar, summary .rt-avatar { margin-inline-end: 5px; }
+.rt-avatar-editor { display: flex; gap: 12px; align-items: center; margin-block-end: 16px; }
+.rt-avatar-editor .rt-avatar { width: 60px; height: 60px; font-size: 25px; }
+.rt-avatar-editor small { display: block; margin-block-start: 4px; overflow-wrap: anywhere; }
+.rt-avatar-editor button + button { margin-inline-start: 4px; }
+.rt-avatar-editor input[hidden] { display: none; }
+/* Only native assistant responses in the selected role's own session. */
+.rt-transcript[data-role-avatar] [data-chat-flow-kind="assistant-step"][data-chat-group-part="response"]:not(:empty) {
+  position: relative; padding-inline-start: 40px; min-height: 32px;
+}
+.rt-transcript[data-role-avatar] [data-chat-flow-kind="assistant-step"][data-chat-group-part="response"]:not(:empty)::before {
+  content: ''; position: absolute; inset-inline-start: 0; top: 0;
+  width: 32px; height: 32px; border-radius: 50%; background: var(--rt-portrait) center / cover no-repeat;
+  pointer-events: none;
+}
 .rt-history, .rt-profile-text { padding: 16px; }
 .rt-profile-fields {
   display: grid;

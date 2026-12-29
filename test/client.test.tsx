@@ -682,6 +682,78 @@ function profileView() {
   return document.querySelector('.rt-split')?.getAttribute('data-view')
 }
 
+function mockAvatarUpload() {
+  const avatar = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACgAQAAAACjtFqAAAAAGUlEQVR4nO3BAQ0AAADCoPdP7ewBFAAAADcNIAABZ9loIwAAAABJRU5ErkJggg=='
+  const close = vi.fn(), drawImage = vi.fn()
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 480, height: 320, close }))
+  const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D)
+  const png = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(avatar)
+  return { avatar, drawImage, close, restore() { context.mockRestore(); png.mockRestore() } }
+}
+
+it('previews a new role avatar locally and keeps the created role if the upload fails', async () => {
+  const { avatar, restore } = mockAvatarUpload()
+  const call = vi.fn(async (method: string) => {
+    if (method === 'createRole') return { ok: true, status: { roleId: 'new-role', publishedRevision: 1 } }
+    if (method === 'setRoleAvatar') throw Error('Storage unavailable')
+    if (method === 'openTraining') return { roleId: 'new-role', trainingId: 'train', sessionId: 's' }
+    return method === 'readDocument' ? null : []
+  })
+  try {
+    harness(call).mount(<RoleLibrary roles={[]} changed={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: en.ui.newRole }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(en.ui.name), { target: { value: 'Author' } })
+    fireEvent.change(dialog.querySelector('input[type=file]')!, { target: { files: [new File(['img'], 'x.png', { type: 'image/png' })] } })
+    await within(dialog).findByText(en.ui.avatarChange)
+    expect(dialog.querySelector('.rt-avatar img')?.getAttribute('src')).toBe(avatar)
+    expect(call.mock.calls.some(([m]) => m === 'setRoleAvatar')).toBe(false)
+    fireEvent.click(within(dialog).getByText(en.ui.create))
+    await screen.findByText(en.ui.avatarCreateFailed)
+    expect(call).toHaveBeenCalledWith('setRoleAvatar', { roleId: 'new-role', avatar })
+    expect(call.mock.calls.filter(([m]) => m === 'createRole')).toHaveLength(1)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await screen.findByText('stream:s')
+  } finally { restore() }
+})
+
+it('uploads a role avatar from the profile and updates only the matching list item and conversation', async () => {
+  const late = Promise.withResolvers<string>()
+  const call = vi.fn(async (method: string, input: { roleId: string }) => {
+    if (method === 'getRoleAvatar') return input.roleId === 'author' ? late.promise : null
+    if (method === 'setRoleAvatar') return true
+    if (method === 'openTraining') return { roleId: input.roleId, trainingId: 't', sessionId: 's' }
+    if (method === 'readDocument') return { text: serializeMarkdown({ id: 'author', name: 'Author' }, 'Original'), hash: 'a'.repeat(64) }
+    return []
+  })
+  const { avatar, drawImage, close, restore } = mockAvatarUpload()
+  try {
+    harness(call).mount(<RoleLibrary roles={[{ id: 'author', name: 'Author', revision: 1 }, { id: 'belt', name: 'Forbo', revision: 1 }]} changed={() => {}} />)
+    await screen.findByText('Original')
+    await screen.findByText('stream:s')
+    const file = document.querySelector<HTMLInputElement>('.rt-avatar-editor input')!
+    fireEvent.change(file, { target: { files: [new File(['svg'], 'x.svg', { type: 'image/svg+xml' })] } })
+    await screen.findByText(en.ui.avatarInvalid)
+    expect(call.mock.calls.some(([m]) => m === 'setRoleAvatar')).toBe(false)
+    fireEvent.change(file, { target: { files: [new File(['img'], 'x.jpg', { type: 'image/jpeg' })] } })
+    await screen.findByText(en.ui.avatarChange)
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 80, 0, 320, 320, 0, 0, 160, 160)
+    expect(close).toHaveBeenCalledOnce()
+    expect(call).toHaveBeenCalledWith('setRoleAvatar', { roleId: 'author', avatar })
+    expect(screen.getByRole('button', { name: 'Author' }).querySelector('img')?.src).toBe(avatar)
+    expect(screen.getByRole('button', { name: 'Forbo' }).querySelector('img')).toBeNull()
+    expect(document.querySelector('.rt-transcript[data-role-avatar]')).toBeTruthy()
+    fireEvent.click(screen.getByText(en.ui.avatarRemove))
+    await screen.findByText(en.ui.avatarUpload)
+    await act(async () => { late.resolve(avatar); await late.promise })
+    expect(call).toHaveBeenCalledWith('setRoleAvatar', { roleId: 'author', avatar: null })
+    expect(document.querySelector('.rt-avatar img, .rt-transcript[data-role-avatar]')).toBeNull()
+    expect(call.mock.calls.filter(([m]) => m === 'getRoleAvatar')).toHaveLength(2)
+  } finally {
+    restore()
+  }
+})
+
 it('creates and publishes the named role before opening its first independent conversation', async () => {
   const changed = vi.fn()
   const call = vi.fn(async (method: string) => {

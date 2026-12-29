@@ -1180,7 +1180,7 @@ describe('live member tree', () => {
       expect(fireEvent.dragStart(schedule)).toBe(false)
       expect(notice()).toBe(l.orgTreeBusyBanner.replace('{names}', 'chief'))
       expect(screen.queryByText(l.liveTreeDraftConfirm)).toBeNull()
-      expect(call.mock.calls.every(([method]) => method === 'getFederatedTeam')).toBe(true)
+      expect(call.mock.calls.every(([method]) => method === 'getFederatedTeam' || method === 'getRoleAvatar')).toBe(true)
     } finally {
       vi.useRealTimers()
     }
@@ -2272,7 +2272,7 @@ it('defaults create mode agentMode to standard without blank dash and keeps hash
 
   fireEvent.click(button(l.create))
   await waitFor(() => expect(onCreated).toHaveBeenCalledOnce())
-  expect(call.mock.calls[0][1]).toMatchObject({ agentPreset: 'standard' })
+  expect(call).toHaveBeenCalledWith('createFederatedTeam', expect.objectContaining({ agentPreset: 'standard' }))
 })
 
 it('shows a non-blocking duty hint for middle managers with empty duty and hides it once filled or for leader/leaf nodes', async () => {

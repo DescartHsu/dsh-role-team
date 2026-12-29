@@ -28,11 +28,13 @@ import { SubagentPanel } from './SubagentPanel.js'
 import { useActivity } from './activity.js'
 
 import { useIsMobile } from '../mobile.js'
+import { useRoleAvatar } from '../roles/RoleAvatar.js'
 import { SessionCache } from './session-cache.js'
 import { extractDroppedFiles, handleChildFileDrop, isImageOnlyDrop } from './child-file-drop.js'
 
 export type Pane = {
   draftOwner?: string
+  trainingRoleId?: string
   formalSessionIds?: readonly string[]
   target: SessionTarget
   toolbarActions?: ReactNode
@@ -138,6 +140,7 @@ function parseFileUrlHref(href: string): { path: string; line?: number } | undef
 const BoundPane = memo(function BoundPane({
   target,
   draftOwner,
+  trainingRoleId,
   seat,
   leaderSessionId,
   followsLeaderPermission,
@@ -281,6 +284,7 @@ const BoundPane = memo(function BoundPane({
           value={{
             reference,
             formalSessionIds,
+            avatarRoleId: trainingRoleId ?? seat?.roleId,
             seat: readOnly ? undefined : seat,
             leaderSessionId,
             followsLeaderPermission,
@@ -297,6 +301,7 @@ const BoundPane = memo(function BoundPane({
   )
 })
 const PaneContext = createContext<{
+  avatarRoleId?: string | null
   formalSessionIds?: readonly string[]
   toolbarActions?: ReactNode
   chatHint?: string
@@ -324,7 +329,8 @@ export function SessionChat(
     phase: 'active',
     onWorkspaceSelected: async () => {},
   } as const
-  const { reference, seat, leaderSessionId, readOnly, toolbarActions, chatHint, formalSessionIds } = useContext(PaneContext)!
+  const { reference, seat, leaderSessionId, readOnly, toolbarActions, chatHint, formalSessionIds, avatarRoleId } = useContext(PaneContext)!
+  const avatar = useRoleAvatar(avatarRoleId)
   const tabs = props
     .useConversationViews((views) => views)
     .filter((view) => view.id === 'chat' || view.id === 'trajectory')
@@ -357,7 +363,9 @@ export function SessionChat(
       data-read-only={readOnly || undefined}
       data-child={seat?.parentSeatId && leaderSessionId ? true : undefined}
     >
-      <div className="rt-transcript">
+      <div className="rt-transcript"
+        data-role-avatar={avatar && !viewingChildren && selected === 'chat' ? true : undefined}
+        style={avatar ? { '--rt-portrait': 'url("' + avatar + '")' } as React.CSSProperties : undefined}>
         {(!mobile || hasViews || toolbarActions) && <div className="rt-session-bar">
           {hasViews && (
             <div className="rt-view-navigation rt-segment" role="tablist">

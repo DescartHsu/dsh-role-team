@@ -1,3 +1,4 @@
+import { AvatarEditor, RoleAvatar, saveRoleAvatar, useRoleAvatar } from './RoleAvatar.js'
 import { useMobileStack } from '../mobile.js'
 import { PaneDivider, paneStyle, usePaneWidths } from '../PaneDivider.js'
 import { rememberRoleView, useNavigation, useRoleView } from '../navigation.js'
@@ -31,6 +32,7 @@ export function RoleLibrary({
 }) {
   const { t, call } = useUi(),
     [role, setRole] = useNavigation('role'),
+    [avatarFailure, setAvatarFailure] = useState<string>(),
     [created, setCreated] = useState<LibraryRole>(),
     [modal, setModal] = useState(''),
     [deleting, setDeleting] = useState<LibraryRole>(),
@@ -41,6 +43,8 @@ export function RoleLibrary({
     active = roles.find((r) => r.id === role) ?? roles[0],
     id = active?.id
   const sessions = useContext(SessionCache)
+  const recoveredAvatar = useRoleAvatar(avatarFailure)
+  useEffect(() => { if (recoveredAvatar) setAvatarFailure(undefined) }, [recoveredAvatar])
   const guard = useRef<ProfileGuard['current']>(null)
   const { listScreen, setScreen } = useMobileStack(mobile, 'role', !!id)
   useEffect(() => {
@@ -85,6 +89,7 @@ export function RoleLibrary({
                     })
                 }}
               >
+                <RoleAvatar roleId={r.id} name={r.name} />
                 <ActivityLabel title={r.name} ids={r.trainingSessionIds ?? []} />
                 {mobile && <IconChevronRightOutlineRegular size={16} />}
               </button>
@@ -99,6 +104,7 @@ export function RoleLibrary({
             key={id} mobile={mobile} back={() => setScreen('list')}
             id={id}
             active={active}
+            avatarFailure={avatarFailure === id}
             guard={guard}
             nameTaken={(name) => nameTaken(name, id)}
             changed={changed}
@@ -146,6 +152,12 @@ export function RoleLibrary({
               throw new Error(result.error.message === duplicateRoleName ? t('duplicateRole') : result.error.message)
             }
             const id = result.status.roleId
+            // Creation has committed. A failed upload must not invite duplicate role creation.
+            setAvatarFailure(undefined)
+            if (defaults.avatar) {
+              try { await saveRoleAvatar(call, id, defaults.avatar) }
+              catch { setAvatarFailure(id) }
+            }
             rememberRoleView(id, 'splitView')
             setCreated({ id, name, revision: result.status.publishedRevision, empty: true })
             onClearReturn?.()
@@ -161,7 +173,7 @@ export function RoleLibrary({
 }
 function RoleDetail({
   id, mobile, back,
-  active,
+  active, avatarFailure,
   guard,
   nameTaken,
   changed,
@@ -175,6 +187,7 @@ function RoleDetail({
   nameTaken: (name: string) => boolean
   guard: ProfileGuard
   active?: LibraryRole
+  avatarFailure: boolean
   changed: () => void
   coachReturn?: CoachReturn
   onReturnToTeam?: (ret: CoachReturn) => void
@@ -203,6 +216,7 @@ function RoleDetail({
   const [replacing, setReplacing] = useState<string>()
   const chatActions = (
     <div className="rt-chat-actions">
+      {!mobile && active && <RoleAvatar roleId={id} name={active.name} />}
       <Button
         size="sm"
         variant="outline"
@@ -227,6 +241,7 @@ function RoleDetail({
       {mobile && <header className="rt-mobile-nav">
         <button className="rt-icon" aria-label={t('rolesList')}
           onClick={() => leaveProfile(guard, { kind: 'switch', proceed: back })}>←</button>
+        {active && <RoleAvatar roleId={id} name={active.name} />}
         <strong>{active?.name}</strong>
         <button aria-pressed={profile} onClick={() => leaveProfile(guard, {
           kind: 'switch', proceed: () => setProfile(!profile),
@@ -287,6 +302,7 @@ function RoleDetail({
           </footer>
         </Modal>
       )}
+      {avatarFailure && <Notice>{t('avatarCreateFailed')}</Notice>}
       {active?.error && (
         <Notice>
           {active.error.file} · {t('line')} {active.error.line} · {active.error.message}
@@ -373,7 +389,7 @@ function CreateRole({
   save: (
     name: string,
     summary: string,
-    defaults: { defaultModel?: ModelChoice; defaultPermission?: PermissionPresetId; defaultWorkspaceCwd?: string },
+    defaults: { defaultModel?: ModelChoice; defaultPermission?: PermissionPresetId; defaultWorkspaceCwd?: string; avatar: string | null },
   ) => Promise<void>
   nameTaken: (name: string) => boolean
 }) {
@@ -382,6 +398,8 @@ function CreateRole({
   const [name, setName] = useState(''), [summary, setSummary] = useState('')
   const [defaultModel, setDefaultModel] = useState<ModelChoice | undefined>()
   const [defaultPermission, setDefaultPermission] = useState<PermissionPresetId | undefined>()
+  const [avatar, setAvatar] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
   const [workspace, setWorkspace] = useState('')
   const effectiveModel = defaultModel ?? initialModel
   const effectivePermission = defaultPermission ?? initialPermission
@@ -391,16 +409,17 @@ function CreateRole({
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          if (!duplicate && name.trim())
+          if (!uploading && !duplicate && name.trim())
             void action.run(() =>
               save(name.trim(), summary.trim(), {
                 defaultModel: effectiveModel,
                 defaultPermission: effectivePermission,
-                defaultWorkspaceCwd: workspace.trim(),
+                defaultWorkspaceCwd: workspace.trim(), avatar,
               }),
             )
         }}
       >
+        <AvatarEditor name={name} draft={avatar} setDraft={setAvatar} busy={action.busy} onBusy={setUploading} />
         <label>
           {t('name')}
           <input
@@ -429,7 +448,7 @@ function CreateRole({
         />
         <Notice>{duplicate ? t('duplicateRole') : action.error}</Notice>
         <footer>
-          <button className="rt-primary" disabled={action.busy || !name.trim() || duplicate}>
+          <button className="rt-primary" disabled={action.busy || uploading || !name.trim() || duplicate}>
             {t('create')}
           </button>
         </footer>
