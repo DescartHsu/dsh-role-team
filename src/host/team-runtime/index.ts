@@ -13,6 +13,7 @@ import { RoleStore } from '../role-store/index.js'
 import { generationKey, type Index } from '../storage/index.js'
 import { isolate, workspacePath, installRolePrompt } from '../isolation/index.js'
 import { RoleExchange } from '../training/exchange.js'
+import { RoleChat } from '../role-chat/index.js'
 import { RoleStudy } from '../training/study.js'
 import { TrainingRuntime } from '../training/index.js'
 import { installSeatTeamReview } from '../training/team-review.js'
@@ -84,6 +85,7 @@ function survivesCompaction(
 
 export class TeamRuntime {
   readonly exchange = new RoleExchange(this)
+  readonly chat = new RoleChat(this)
   readonly study = new RoleStudy(this)
   readonly briefs = new TeamBriefs(this)
   readonly schedules = new TeamSchedules(this)
@@ -105,7 +107,7 @@ export class TeamRuntime {
   dispose() {
     return (this.disposing ??= (async () => {
       this.disposed = true
-      await Promise.all([this.study.stop(), this.exchange.stop()])
+      await Promise.all([this.study.stop(), this.exchange.stop(), this.chat.stop()])
       const detachAll = async () => {
         const fibers = [...this.attachments.values()]
         this.attachments.clear()

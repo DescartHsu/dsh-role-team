@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from 'react'
 
 type Navigation = {
   mobileScreen: 'list' | 'team' | 'role'
-  page: 'teams' | 'library'
+  page: 'teams' | 'library' | 'remoteChat'
   role: string
   layout: 'columns' | 'focus'
   team: string | null
@@ -82,7 +82,7 @@ export function useNavigation<K extends keyof Navigation>(key: K) {
   const value = useSyncExternalStore(subscribeNavigation, (): Navigation[K] => {
     const saved = read(key)
     if (key === 'layout' && saved !== 'columns' && saved !== 'focus') return defaults[key]
-    if (saved !== undefined && (key !== 'page' || saved === 'teams' || saved === 'library')) {
+    if (saved !== undefined && (key !== 'page' || saved === 'teams' || saved === 'library' || saved === 'remoteChat')) {
       return saved as Navigation[K]
     }
     return defaults[key]

@@ -206,6 +206,7 @@ export default class RoleTeamService extends TypertRemoteService implements Role
         await runtime.reattachLive()
         await fed.reattachLive()
         runtime.study.start()
+        runtime.chat.start()
         attachDshGo(host, runtime)
       },
     )
@@ -649,6 +650,22 @@ export default class RoleTeamService extends TypertRemoteService implements Role
     })
   }
 
+  private async ownerChat() {
+    if (principalOf(this.ctx.invocation)) throw new Error('Owner required')
+    return (await this.readyRuntime()).chat
+  }
+  @Remote async remoteChatStatus(input: Input<'remoteChatStatus'>) {
+    const { roleId, cursor } = runtimeMethods.remoteChatStatus[0].parse(input)
+    return (await this.ownerChat()).status(roleId, cursor)
+  }
+  @Remote async remoteChatConfigure(input: Input<'remoteChatConfigure'>) {
+    const { roleId, edit } = runtimeMethods.remoteChatConfigure[0].parse(input)
+    return (await this.ownerChat()).configure(roleId, edit)
+  }
+  @Remote async remoteChatSend(input: Input<'remoteChatSend'>) {
+    const { roleId, ...request } = runtimeMethods.remoteChatSend[0].parse(input)
+    return (await this.ownerChat()).send(roleId, request)
+  }
   @Remote async exchangeStatus(input: Input<'exchangeStatus'>) {
     const { roleId } = runtimeMethods.exchangeStatus[0].parse(input)
     return (await this.readyRuntime()).exchange.status(roleId)
@@ -746,6 +763,7 @@ export default class RoleTeamService extends TypertRemoteService implements Role
     return runtime.ordered('training/' + request.roleId, async () => {
       const result = await runtime.training.deleteRole(request)
       if (result.ok) await runtime.exchange.remove(request.roleId)
+      if (result.ok) await runtime.chat.remove(request.roleId)
       return result
     })
   }

@@ -6,6 +6,8 @@ export const teamDomain = defineDomain({
   name: 'role_team',
   version: 1,
   tables: {
+    remote_broker: domainTable(indexRecords.remote_broker),
+    remote_roles: domainTable(indexRecords.remote_roles),
     team_schedules: domainTable(indexRecords.team_schedules),
     role_activity: domainTable(indexRecords.role_activity),
     role_avatars: domainTable(indexRecords.role_avatars),
@@ -51,6 +53,8 @@ export function repository(domain: Domain<typeof teamDomain>) {
   return {
     schedules: records(domain.table('team_schedules'), indexRecords.team_schedules, r => r.scheduleId),
     activity: records(domain.table('role_activity'), indexRecords.role_activity, r => r.roleId),
+    broker: records(domain.table('remote_broker'), indexRecords.remote_broker, () => 'mqtt'),
+    chats: records(domain.table('remote_roles'), indexRecords.remote_roles, r => r.roleId),
     avatars: records(domain.table('role_avatars'), indexRecords.role_avatars, r => r.roleId),
     exchange: records(domain.table('role_exchange'), indexRecords.role_exchange, r => r.roleId),
     discussions: records(domain.table('role_discussions'), indexRecords.role_discussions, r => r.id),

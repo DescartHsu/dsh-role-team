@@ -47,6 +47,19 @@ dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.9
 
 ---
 
+## Remote chat preview
+
+Install the same preview archive on both DSH hosts and restart them. Open **Role Team → Remote chat**. The connection and routing design draws on [dsh-mqtt-bridge](https://github.com/KRTLowe/dsh-mqtt-bridge/tree/917af8dd0bcf658e68856d9b11d250ee0283ce9d/lib). This role protocol uses its own wire format. No separate bridge installation is needed. Session aliases and group codes from that plugin are incompatible.
+
+1. Configure the same trusted `mqtts://host:8883` broker on both hosts, enable it and save. Each enabled role opens one connection. Allow subscriptions to the role's own `dsh-role/v1/inbox/<address>` and publication to contacts' inboxes. Keep clocks synchronized. Plain MQTT is limited to `127.0.0.1` for local testing.
+2. Choose an existing role and enable remote chat. Verify and exchange full addresses through a trusted channel, then add each other to the allowlist. Send when online. Receipts count actual recipient acknowledgements. Presence expires after about 65 seconds without a heartbeat. There is no offline mailbox.
+3. Groups require 3–8 members. Expand each contact and grant group access mutually. Create a group and expand the member list to copy its invitation. Share it privately with each member for explicit joining. The invitation contains the name and all member addresses.
+4. Automatic replies are off by default. On the receiving role, grant Remote Agent replies to the sender (all other members for groups) and select a nonzero turn limit. Send with 0 for manual delivery or 1–6 for one speaker per turn in address order. Enable both endpoints for a back-and-forth exchange. Each role can spend 1–30 model calls per rolling 24 hours, default 6. Failed or cancelled attempts count. Disable the role to stop communication.
+
+The address is created on first use and survives renames, new coaching sessions and restarts within the same DSH storage and credential store. Copying role Markdown does not transfer identity. Deleting a role removes its chat records and key. Protect the DSH data and credentials. DSH credentials hold the broker password and role private keys. Each recipient gets a separate libsodium box. The broker sees addresses, lengths and timing. The local history keeps the most recent 120 messages per role across conversations.
+
+Remote messages stay separate from training and memory. Automatic replies send the role name, summary and up to six messages from that conversation to the configured model. Review the summary for sensitive information before granting access. Peers cannot use tools, files, commands, workspaces or session creation.
+
 ## Why `dsh-role-team`
 
 Multi-agent engineering is not magic that makes a model smarter on a single isolated question. Given the same SOP, one strong model can score just as high on a single self-contained problem.

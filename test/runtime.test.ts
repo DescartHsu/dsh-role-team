@@ -1,4 +1,5 @@
 import { tmpdir } from 'node:os'
+import Credentials from '@deepseek-ai/dsh-credentials-local'
 import { once } from 'node:events'
 import { spawn } from 'node:child_process'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
@@ -644,6 +645,20 @@ it('keeps a per-role workspace across restarts, overrides and fresh training ses
   expect(await updateWorkspace()).toMatchObject({ ok: true })
   expect(dirname(await sessionCwd((await fresh()).sessionId)))
     .toBe(join(await realpath(folder), 'roles.training-sandboxes', id))
+})
+
+it('opens remote chat from the packaged host without changing the active coaching session', async () => {
+  if (!ctx.get('credentials')) await ctx.plugin(Credentials, { dshHome: folder, watch: false })
+  const before = await service.openTraining({ roleId })
+  const initial = await service.remoteChatStatus({ roleId })
+  expect(initial.profile.enabled).toBe(false)
+  expect(initial.profile.address).toMatch(/^rt1_/)
+  await service.remoteChatConfigure({ roleId, edit: { kind: 'policy', enabled: true, daily: 3, maxTurns: 0 } })
+  expect((await service.remoteChatStatus({ roleId })).state).toBe('off')
+  expect((await service.openTraining({ roleId })).sessionId).toBe(before.sessionId)
+  await pluginFiber.dispose()
+  await activateRoleTeam()
+  expect((await service.remoteChatStatus({ roleId })).profile.address).toBe(initial.profile.address)
 })
 
 it('keeps a role avatar across restart, separate from documents, peers and other revisions', async () => {

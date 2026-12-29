@@ -13,6 +13,7 @@ import { Button, IconPanelLeftOutlineRegular, Tooltip } from '@deepseek-ai/dsh-c
 import { useState, useRef, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { type WorkspacePreview, Notice, useAction, useLoad, useUi } from './ui.js'
 import { RoleLibrary, type LibraryRole } from './roles/RoleLibrary.js'
+import { RemoteChat } from './roles/RemoteChat.js'
 import { EditorBuffers } from './roles/DocumentEditor.js'
 import { sessionTarget } from './workbench/SessionPane.js'
 import { Workbench } from './workbench/Workbench.js'
@@ -46,7 +47,7 @@ function RoleWorkspace({ recheck }: { recheck: () => void }) {
     [view, open] = useNavigation('page')
   const mobile = useIsMobile()
   const [screen, setScreen] = useNavigation('mobileScreen')
-  const detail = screen === (view === 'teams' ? 'team' : 'role')
+  const detail = view !== 'remoteChat' && screen === (view === 'teams' ? 'team' : 'role')
   const [promotedRole, setPromotedRole] = useState<LibraryRole>()
   const [coachReturn, setCoachReturn] = useState<CoachReturn>()
   const [teamRestore, setTeamRestore] = useState<TeamRestore>()
@@ -215,7 +216,7 @@ function RoleWorkspace({ recheck }: { recheck: () => void }) {
       {(!mobile || !detail) && <header className="rt-top" data-window-drag>
         <h1>{t('title')}</h1>
         <nav>
-          {(['teams', 'library'] as const).map((k) => (
+          {(['teams', 'library', 'remoteChat'] as const).map((k) => (
             <button
               key={k}
               aria-current={view === k ? 'page' : undefined}
@@ -234,7 +235,7 @@ function RoleWorkspace({ recheck }: { recheck: () => void }) {
       </header>}
       <Notice>{catalog.error}</Notice>
       <SessionCache.Provider value={sessions}>
-        {view === 'teams' ? (
+        {view === 'remoteChat' ? <RemoteChat roles={roles.filter(r => r.revision)} /> : view === 'teams' ? (
           <Workbench
             mobile={mobile} onLibrary={() => { setScreen('list'); setCoachReturn(undefined); open('library') }}
             roles={roles}

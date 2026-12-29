@@ -2,6 +2,7 @@ import { federationMethods } from './federation-rpc.js'
 import { BRIEF_RAW_LIMIT } from './brief-length.js'
 import { bilingual } from './role-diff.js'
 import { z } from 'zod'
+import { chatEdit, chatSend, chatStatus } from './role-chat.js'
 import { exchangeSettings, exchangeStatus, exchangeResult, exchangeQuestion } from './exchange.js'
 import { activityItem, activitySummary } from './activity.js'
 import { studyFocus, studySettings } from './study.js'
@@ -179,6 +180,9 @@ export const runtimeMethods = {
   getRoleAvatar: [z.strictObject({ roleId: fileId }), roleAvatar.nullable()],
   setRoleAvatar: [indexRecords.role_avatars.extend({ avatar: roleAvatar.nullable() }), z.boolean()],
   exchangeStatus: [z.strictObject({ roleId: fileId }), exchangeStatus],
+  remoteChatStatus: [z.strictObject({ roleId: fileId, cursor: z.string().max(128).optional() }), chatStatus],
+  remoteChatConfigure: [z.strictObject({ roleId: fileId, edit: chatEdit }), z.boolean()],
+  remoteChatSend: [chatSend.extend({ roleId: fileId }), z.boolean()],
   configureExchange: [exchangeSettings.extend({ roleId: fileId }), z.boolean()],
   exchangeNow: [z.strictObject({ roleId: fileId, peerId: fileId.optional(), question: exchangeQuestion.optional() }), exchangeResult],
   studyStatus: [z.strictObject({ roleId: fileId }), indexRecords.role_study.omit({ signals: true, history: true }).extend({
