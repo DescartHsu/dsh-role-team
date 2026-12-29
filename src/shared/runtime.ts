@@ -2,6 +2,7 @@ import { federationMethods } from './federation-rpc.js'
 import { BRIEF_RAW_LIMIT } from './brief-length.js'
 import { bilingual } from './role-diff.js'
 import { z } from 'zod'
+import { exchangeSettings, exchangeStatus, exchangeResult, exchangeQuestion } from './exchange.js'
 import { studyFocus, studySettings } from './study.js'
 import {
   fileId, memoryMeta, memoryWriteFields, roleMeta,
@@ -169,6 +170,9 @@ export const runtimeMethods = {
     z.strictObject({ accepted: z.literal(true), sessionId: id }),
   ],
   listGenerations: [seat, z.array(indexRecords.seat_generations)],
+  exchangeStatus: [z.strictObject({ roleId: fileId }), exchangeStatus],
+  configureExchange: [exchangeSettings.extend({ roleId: fileId }), z.boolean()],
+  exchangeNow: [z.strictObject({ roleId: fileId, peerId: fileId.optional(), question: exchangeQuestion.optional() }), exchangeResult],
   studyStatus: [z.strictObject({ roleId: fileId }), indexRecords.role_study.omit({ signals: true }).extend({
     running: z.boolean(), focus: z.array(studyFocus), hasSignals: z.boolean(),
   })],

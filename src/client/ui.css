@@ -1237,6 +1237,9 @@ button.rt-task-owner { min-height: 22px; padding: 1px 6px; font-size: 12px; colo
   padding-top: 12px;
   overflow-wrap: anywhere;
 }
+.rt-exchange input[type="text"] { width: 100%; min-width: 0; box-sizing: border-box; }
+.rt-exchange p { white-space: pre-wrap; margin: 8px 0; }
+.rt-exchange details { font-size: 12px; line-height: 1.6; }
 .rt-study summary { cursor: pointer; }
 .rt-study small { display: block; line-height: 1.55; }
 .rt-study > div { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }

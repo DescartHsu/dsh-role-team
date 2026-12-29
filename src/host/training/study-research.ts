@@ -27,7 +27,7 @@ const instructions = [
   'When credible evidence conflicts, return conflict. If insufficient or unrelated, use unknown. In both cases return empty fact and evidence.',
 ].join('\n')
 
-function site(url: string) {
+export function site(url: string) {
   return new URL(url).hostname.replace(/\.$/, '').split('.').slice(-2).join('.')
 }
 
@@ -59,7 +59,7 @@ export function assess(topic: string, old: StudyNote | undefined, sources: Sourc
 }
 
 type Choice = { provider: string; model: string }
-async function generate(ctx: Context, choice: Choice, system: string, text: string, signal: AbortSignal) {
+export async function generate(ctx: Context, choice: Choice, system: string, text: string, signal: AbortSignal) {
   signal.throwIfAborted()
   const assembler = new BlockAssembler()
   let complete = false
@@ -128,14 +128,13 @@ export async function planStudy(ctx: Context, role: { meta: { name: string; summ
   return { model, topics, cursor, profile, focusKey }
 }
 
-export async function research(ctx: Context, topic: string, old: StudyNote | undefined,
-  choice: Choice, signal: AbortSignal, otherFacts: string[]): Promise<Result> {
+export async function searchEvidence(ctx: Context, topic: string, provider: string, signal: AbortSignal) {
   const web = ctx.get('web')
-  if (!web) return { outcome: 'noWeb' }
+  if (!web) return undefined
   const sources: Source[] = []
   try {
     signal.throwIfAborted()
-    const results = await web.search({ query: topic, maxResults: 8, llmProvider: choice.provider }, signal)
+    const results = await web.search({ query: topic, maxResults: 8, llmProvider: provider }, signal)
     for (const item of results.sources.slice(0, 8)) {
       const url = URL.parse(item.url)
       const excerpt = (item.snippet?.trim() || item.summary?.trim() || '').slice(0, 1200)
@@ -143,8 +142,15 @@ export async function research(ctx: Context, topic: string, old: StudyNote | und
           !url.hostname.includes('.') || excerpt.length < 8) continue
       sources.push({ url: url.href, excerpt })
     }
-  } catch { return { outcome: 'noWeb' } }
+  } catch { return undefined }
   signal.throwIfAborted()
+  return sources
+}
+
+export async function research(ctx: Context, topic: string, old: StudyNote | undefined,
+  choice: Choice, signal: AbortSignal, otherFacts: string[]): Promise<Result> {
+  const sources = await searchEvidence(ctx, topic, choice.provider, signal)
+  if (!sources) return { outcome: 'noWeb' }
   if (!sources.length) return { outcome: 'uncertain' }
   const text = JSON.stringify({ topic, previous: old?.fact, otherFacts, results: sources.map((s, index) => ({ index, ...s })) })
   const raw = await generate(ctx, choice, instructions, text, signal)

@@ -40,7 +40,7 @@ This fork of [upstream v0.7.0](https://github.com/ZhangjiaxinGZS/dsh-role-team/t
 ![dsh-role-team multi-column federated workbench with live org tree and team panels](docs/assets/en/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.5
+dsh plugin --profile desktop add @descart/dsh-role-team@latest
 ```
 
 > Web/Desktop profile flags, Mainland China mirror, isolated local build, and lossless `0.6.x` migration are in [Quick Start & Upgrade](#quick-start--upgrade).
@@ -267,10 +267,20 @@ There is no universal topology (forcing 3 layers onto 12 independent tasks slowe
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.5.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.6.tgz
 ```
 
 Set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. The plugin applies the folder on your next question, including chats in legacy automatic sandboxes. Start a new chat if a legacy conversation already has a different custom directory. The model receives a partial file listing and relevant text excerpts. PDF and Office documents require available document tools. Clear the field to give each new session its own folder.
+
+### Independent role exchange (0.7.0-dsh04.6)
+
+Enable **Allow role exchange** under **Defaults** for both roles. No team is required. The switch defaults to off.
+
+- In a coaching chat, send a single line such as `/ask Forbo: Which splice fits a food-grade belt?` using the exact role name and 2–400 characters for the question. Or use **Start discussion** in Defaults. An empty recipient selects an opted-in role by specialty keywords. An empty question lets the sender choose a topic.
+- Enable **Discuss when idle** for both roles to allow an exchange after ten idle minutes and six hours since either role last participated. New agent activity interrupts the background discussion. Self-study is optional. With self-study on, an automatically proposed question can share one undisputed public note and recheck its existing public search topic.
+- The recipient answers and the sender reviews. A matching excerpt from another site and agreement on its interpretation are required to mark support or conflict. A disputed note is withheld for later review. Other results stay unverified.
+- Both roles can inspect their latest 12 discussions under Defaults or ask about their last discussion in coaching. Automatic recall uses only relevant, corroborated findings. Disabling stops exchange and recall but keeps history. Deleting a role removes its discussions.
+- Each discussion takes at most three model calls and one search. The rolling 24-hour limit defaults to three per role, adjustable from one to six. Sent, received, failed and interrupted attempts count. Both models can see public names and summaries, discussion content and public study evidence. Manual questions are never used as search queries. Exchange does not access private conversations, role instructions, manual memories or workspace files. Keep confidential information out of summaries and questions.
 
 ### Self-study for individual roles
 

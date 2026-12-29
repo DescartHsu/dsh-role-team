@@ -605,6 +605,18 @@ export default class RoleTeamService extends TypertRemoteService implements Role
       .sort((a, b) => a.generation - b.generation)
   }
 
+  @Remote async exchangeStatus(input: Input<'exchangeStatus'>) {
+    const { roleId } = runtimeMethods.exchangeStatus[0].parse(input)
+    return (await this.readyRuntime()).exchange.status(roleId)
+  }
+  @Remote async configureExchange(input: Input<'configureExchange'>) {
+    const settings = runtimeMethods.configureExchange[0].parse(input)
+    return (await this.readyRuntime()).exchange.configure(settings)
+  }
+  @Remote async exchangeNow(input: Input<'exchangeNow'>) {
+    const request = runtimeMethods.exchangeNow[0].parse(input)
+    return (await this.readyRuntime()).exchange.start(request)
+  }
   @Remote async studyStatus(input: Input<'studyStatus'>) {
     const { roleId } = runtimeMethods.studyStatus[0].parse(input)
     const runtime = await this.readyRuntime()
@@ -687,9 +699,11 @@ export default class RoleTeamService extends TypertRemoteService implements Role
   }
   @Remote async deleteRole(request: Input<'deleteRole'>) {
     const runtime = await this.readyRuntime()
-    return runtime.ordered('training/' + request.roleId, () =>
-      runtime.training.deleteRole(request),
-    )
+    return runtime.ordered('training/' + request.roleId, async () => {
+      const result = await runtime.training.deleteRole(request)
+      if (result.ok) await runtime.exchange.remove(request.roleId)
+      return result
+    })
   }
   @Remote async roleHistory({ roleId }: Input<'roleHistory'>) {
     return this.roles.roleHistory(roleId)

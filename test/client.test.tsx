@@ -3042,6 +3042,44 @@ it('lets users configure default model and default permission when creating a ro
   )
 })
 
+it('controls role exchange without a team, selects a peer, sets the limit, and displays the reply', async () => {
+  let settings = { enabled: false, automatic: false, dailyLimit: 3 }
+  let history: unknown[] = []
+  const call = vi.fn(async (method: string, input?: typeof settings) => {
+    if (method === 'readDocument') return { text: serializeMarkdown({ id: 'author', name: 'Author' }, 'Original'), hash: 'a'.repeat(64) }
+    if (method === 'exchangeStatus') return {
+      ...settings, history, peers: [{ id: 'belt', name: 'Forbo', automatic: false }], available: 2, running: false,
+    }
+    if (method === 'configureExchange') { settings = { ...settings, ...input }; return true }
+    if (method === 'exchangeNow') {
+      history = [{ id: 'one', sender: 'Author', recipient: 'Forbo', at: Date.now(), status: 'completed',
+        question: 'Compare R2', answer: 'Review the splice', conclusion: 'More evidence needed', check: 'uncertain' }]
+      return 'completed'
+    }
+    return []
+  })
+  const h = harness(call)
+  h.mount(<Documents roleId="author" revision={1} changed={() => {}} />)
+  await screen.findByText('Original')
+  fireEvent.click(screen.getByRole('tab', { name: en.ui.defaultsTab }))
+  const toggle = await screen.findByRole<HTMLInputElement>('checkbox', { name: en.ui.exchangeTitle })
+  expect(toggle.checked).toBe(false)
+  fireEvent.click(toggle)
+  const auto = await screen.findByRole<HTMLInputElement>('checkbox', { name: en.ui.exchangeAuto })
+  expect(auto.checked).toBe(false)
+  fireEvent.click(auto)
+  await waitFor(() => expect(auto.checked).toBe(true))
+  fireEvent.change(screen.getByLabelText(en.ui.exchangeLimit), { target: { value: '2' } })
+  await waitFor(() => expect(settings.dailyLimit).toBe(2))
+  fireEvent.change(screen.getByLabelText(en.ui.exchangePeer), { target: { value: 'belt' } })
+  fireEvent.change(screen.getByLabelText(en.ui.exchangeQuestion), { target: { value: 'Compare R2' } })
+  fireEvent.click(screen.getByRole('button', { name: en.ui.exchangeSend }))
+  await screen.findByText(en.ui.exchangeHistory)
+  expect(call).toHaveBeenCalledWith('exchangeNow', { roleId: 'author', peerId: 'belt', question: 'Compare R2' })
+  expect(screen.getByText(/Review the splice/)).toBeTruthy()
+  expect(call.mock.calls.some(([method]) => method === 'createTeam' || method === 'saveDocument')).toBe(false)
+})
+
 it('enables self-study without asking for topics and pauses independently of the role document', async () => {
   let settings = { enabled: false, topics: [] as string[] }
   let hasSignals = true

@@ -12,6 +12,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { fileId, roleMeta, memoryMeta, memoryWriteFields, type EditResult, type IndexRecord } from '../../shared/index.js'
 import { roleExperienceSkillName } from '../../shared/role-delta.js'
 import type { Input } from '../../shared/runtime.js'
+import { installExchangeChat } from './exchange-chat.js'
 import { installStudyRecall } from './study.js'
 import { installTrainingWorkspace } from './workspace.js'
 import { coachingGuidance } from './write-boundary.js'
@@ -237,6 +238,7 @@ export class TrainingRuntime {
     return { id: ref.memoryId, receipt }
   }
   async install(agent: Agent, row: Training, team: TeamRuntime, scope: Context = agent.ctx) {
+    if (row.mode !== 'debrief') installExchangeChat(scope, agent, team, row.roleId, row.trainingId, row.locale === 'en')
     installStudyRecall(scope, agent, row.roleId, this.index, row.locale === 'en')
     installTrainingWorkspace(scope, agent, row, this.roles.root, () =>
       this.roles.published(row.roleId)?.role.meta.defaultWorkspaceCwd)

@@ -30,6 +30,7 @@ export class RoleStudy {
 
   activity() {
     this.idleSince = Date.now()
+    this.runtime.exchange.interruptIdle()
     this.task?.controller.abort()
   }
 
@@ -70,20 +71,27 @@ export class RoleStudy {
     if (!this.runtime.roles.published(roleId)) throw new Error('Role not found')
     const previous = this.runtime.index.study.get(roleId) ?? { roleId, topics: [], notes: [], cursor: 0 }
     if (this.task?.roleId === roleId) this.task.controller.abort()
+    if (!enabled) this.runtime.exchange.cancel(roleId)
     await this.runtime.index.study.put({ ...previous, enabled })
     return true
   }
+
+  get running() { return !!this.task }
 
   private busy() {
     return this.runtime.native.ctx.agents.list().some(a => a.status === 'running')
   }
 
   async tick(manualId?: string) {
-    if (this.stopped || this.task || (!manualId && Date.now() - this.idleSince < 10 * minute)) return false
+    if (this.stopped || this.task || this.runtime.exchange.running || (!manualId && Date.now() - this.idleSince < 10 * minute)) return false
     const candidates = this.runtime.index.study.list().filter(r =>
       r.enabled && (!manualId || r.roleId === manualId) &&
       Date.now() - (r.lastAt ?? 0) >= (manualId ? minute : interval) && this.runtime.roles.published(r.roleId))
-    if (!candidates.length || this.busy()) return false
+    if (!candidates.length) {
+      if (!manualId) await this.runtime.exchange.idle()
+      return false
+    }
+    if (this.busy()) return false
     const { roleId } = candidates.sort((a, b) => (a.lastAt ?? 0) - (b.lastAt ?? 0))[0]
     const controller = new AbortController()
     const done = this.run(roleId, AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]))

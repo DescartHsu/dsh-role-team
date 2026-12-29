@@ -646,6 +646,132 @@ it('keeps a per-role workspace across restarts, overrides and fresh training ses
     .toBe(join(await realpath(folder), 'roles.training-sandboxes', id))
 })
 
+async function exchangePeer(id: string, name: string, summary = 'Food grade belt splicing') {
+  const result = await service.saveDocument({ roleId: id, expectedHash: null, text: serializeMarkdown({
+    id, name, summary, defaultModel: { provider: 'fixture', model: 'authoring' },
+  }, 'private-role-instructions') })
+  expect(result.ok).toBe(true)
+}
+const allowExchange = (id: string, automatic = false, dailyLimit = 3) =>
+  service.configureExchange({ roleId: id, enabled: true, automatic, dailyLimit })
+
+function replyToExchange(quote?: string) {
+  const calls: GenerateOptions[] = []
+  model.pause = async req => {
+    if (!req.system?.includes('bounded discussion')) { model.reply = 'ok'; return }
+    calls.push(req)
+    model.reply = JSON.stringify(req.system.includes('Ask the recipient') ? { question: 'Check this belt splice?' }
+      : req.system.includes('You are the recipient')
+        ? { answer: 'Check R2 before splicing.', verdict: 'conflict', index: 0, quote: quote ?? 'Invented quote' }
+        : { conclusion: 'Review the model series.', verdict: 'conflict' })
+  }
+  return calls
+}
+
+it('role exchange honors mutual opt-in, forwards only an addressed question, and preserves both workspaces', async () => {
+  await exchangePeer('belt', 'Forbo')
+  const a = await service.openTraining({ roleId })
+  const b = await service.openTraining({ roleId: 'belt' })
+  const dirs = await Promise.all([sessionCwd(a.sessionId), sessionCwd(b.sessionId)])
+  expect(dirs[0]).not.toBe(dirs[1])
+  const calls = replyToExchange()
+  expect(await service.exchangeNow({ roleId, peerId: 'belt' })).toBe('disabled')
+  await allowExchange(roleId)
+  expect(await service.exchangeNow({ roleId, peerId: 'belt' })).toBe('unavailable')
+  await allowExchange('belt', false, 1)
+  expect(await service.exchangeNow({ roleId, peerId: roleId })).toBe('unavailable')
+  await prompt(a.sessionId, 'PrivateCedar quotation')
+  await prompt(b.sessionId, 'RestrictedPartner notes')
+  expect(calls).toHaveLength(0)
+  await prompt(a.sessionId, '请教 Forbo：如何选择接头？')
+  expect(calls.map(c => c.model)).toEqual(['authoring', 'fixture'])
+  expect(calls.every(c => !c.tools?.length && !c.sessionId)).toBe(true)
+  expect(JSON.stringify(calls)).not.toMatch(/PrivateCedar|RestrictedPartner|private-role-instructions|rule-one|training-sandboxes/)
+  expect(JSON.stringify(request(a.sessionId).messages.findLast(m => m.source?.kind === 'team-role-exchange')))
+    .toContain('Check R2 before splicing')
+  const state = await service.exchangeStatus({ roleId })
+  expect(state.history).toMatchObject([{ question: '如何选择接头？', check: 'uncertain', status: 'completed', to: 'belt' }])
+  expect((await service.exchangeStatus({ roleId: 'belt' })).history).toEqual(state.history)
+  await prompt(b.sessionId, '上次和 Reviewer 交流了什么？')
+  const history = request(b.sessionId).messages.findLast(m => m.source?.kind === 'team-role-exchange')
+  expect(JSON.stringify(history)).toContain('Review the model series')
+  expect(calls).toHaveLength(2)
+  expect(await service.exchangeNow({ roleId, peerId: 'belt' })).toBe('limit')
+  expect(await service.exchangeNow({ roleId: 'belt' })).toBe('limit')
+  expect(await Promise.all([sessionCwd(a.sessionId), sessionCwd(b.sessionId)])).toEqual(dirs)
+  expect(service.index.runs.list()).toHaveLength(0)
+  await ctx.fiber.dispose()
+  await boot()
+  expect((await service.exchangeStatus({ roleId })).history).toEqual(state.history)
+  expect(await service.exchangeNow({ roleId, peerId: 'belt' })).toBe('limit')
+})
+
+it('role exchange picks a relevant auto peer when idle and quarantines independently disputed public study findings', async () => {
+  await exchangePeer('belt', 'Forbo')
+  await exchangePeer('other', 'Analyst', 'Accounting')
+  await allowExchange(roleId, true)
+  await allowExchange('other')
+  await allowExchange('belt')
+  await service.configureStudy({ roleId, enabled: true })
+  const topic = 'Belt splicing'
+  const note = { topic, fact: 'R1 and R2 use the same splice', at: Date.now(),
+    sources: [{ url: 'https://old.test/r1', quote: 'Previous splice method' }] }
+  await service.index.study.update(roleId, row => ({ ...row, lastAt: Date.now(), topics: [topic], notes: [
+    note, { ...note, fact: 'Do not share this disputed item', disputed: true },
+  ] }))
+  const quote = 'Different splice for R2'
+  const calls = replyToExchange(quote)
+  const study = service['runtime'].study
+  const search = vi.fn(async () => ({ sources: [{ url: 'https://manual.example.org/r2', snippet: quote }], truncated: false }))
+  await ctx.plugin(WebRuntime)
+  ctx.web.registerSearchProvider({ id: 'evidence', available: () => true, search })
+  await study.tick()
+  expect(calls).toHaveLength(0)
+  study['idleSince'] -= 601_000
+  await study.tick()
+  expect(calls).toHaveLength(0)
+  await allowExchange('other', true)
+  await allowExchange('belt', true)
+  await study.tick()
+  expect(calls.map(c => c.model)).toEqual(['fixture', 'authoring', 'fixture'])
+  expect(JSON.stringify(calls)).not.toContain('Do not share')
+  expect(search).toHaveBeenCalledWith(expect.objectContaining({ query: topic }), expect.any(AbortSignal))
+  const state = await service.exchangeStatus({ roleId })
+  expect(state.history).toMatchObject([{ automatic: true, to: 'belt', shared: { fact: note.fact },
+    evidence: { quote }, check: 'conflict', status: 'completed' }])
+  expect((await service.studyStatus({ roleId })).notes[0].disputed).toBe(true)
+  expect((await service.exchangeStatus({ roleId: 'other' })).history).toEqual([])
+  await study.tick()
+  expect(calls).toHaveLength(3)
+})
+
+it('role exchange aborts on opt-out and rejects late replies, malformed output and overlapping calls', async () => {
+  await exchangePeer('belt', 'Forbo')
+  await allowExchange(roleId, true)
+  await allowExchange('belt', true)
+  const started = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  model.pause = async () => {
+    started.resolve()
+    await release.promise
+    model.reply = JSON.stringify({ question: 'A late reply?' })
+  }
+  const pending = service.exchangeNow({ roleId })
+  await started.promise
+  expect(await service.exchangeNow({ roleId: 'belt' })).toBe('busy')
+  await service.configureExchange({ roleId: 'belt', enabled: false, automatic: false, dailyLimit: 3 })
+  release.resolve()
+  expect(await pending).toBe('interrupted')
+  const state = await service.exchangeStatus({ roleId })
+  expect(state.history[0].answer).toBeUndefined()
+  expect(state.available).toBe(2)
+  await allowExchange('belt')
+  model.pause = undefined
+  model.reply = 'not JSON'
+  expect(await service.exchangeNow({ roleId })).toBe('failed')
+  expect((await service.exchangeStatus({ roleId })).available).toBe(1)
+})
+
 it('adapts a full study plan from repeated human questions without sending question text to research', async () => {
   const ref = { roleId }
   const { sessionId } = await service.openTraining(ref)
