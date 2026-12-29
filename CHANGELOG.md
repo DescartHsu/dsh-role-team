@@ -4,6 +4,13 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0-dsh04.9] - 2026-12-29
+
+### Fixed
+
+- Restore the coaching conversation pane by keeping the DSH session event source bound when subscribing to turn updates. Skip the subscription when no timeline cards need placement.
+- Keep chat history and the message composer visible while filtering activity or reading the unread summary. Existing sessions and drafts stay in place.
+
 ## [0.7.0-dsh04.8] - 2026-12-29
 
 ### Added

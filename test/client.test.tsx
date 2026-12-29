@@ -41,7 +41,13 @@ import { roleMeta } from '../src/shared/index.js'
 import { policyEditorTemplates } from '../src/shared/policy-editor-templates.js'
 import { runtimeMethods } from '../src/shared/runtime.js'
 import { parseMarkdown, serializeMarkdown } from '../src/shared/markdown.js'
+import { SessionSeq } from '@deepseek-ai/dsh-session/types'
+import { MutableSessionEventSource } from '@deepseek-ai/dsh-api-session-controller/src/client/contract/events.ts'
 import type { SessionListState, SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
+// Load the real DSH event source. Its React-free store depends on the host's browser bundle.
+vi.mock('@deepseek-ai/dsh-client-store', () => ({
+  notifySubscribers: (listeners: Set<() => void>) => { for (const fn of [...listeners]) fn() },
+}))
 // The browser supplies the shared menu. Exercise the catalog and selection callbacks here.
 vi.mock('@deepseek-ai/dsh-client-ui-primitives', async () => ({
   useModalLayer: (await vi.importActual<typeof import('@deepseek-ai/dsh-client-ui-primitives')>(
@@ -3138,11 +3144,16 @@ it('shows role activity between native turns, filters cards and only drafts a fo
   const h = harness(call)
   const append = vi.fn(() => true)
   h.ui.appendTrainingDraft = append
-  const entries = [20, 40].map((time, turn) => ({ event: { type: 'turn/start', seq: turn + 1, time, data: { turn } } }))
-  const reference = { sessionId: 's', binding: { eventSource: { subscribe: () => () => {}, getSnapshot: () => ({ entries }) } } } as unknown as SessionReference
+  const eventSource = new MutableSessionEventSource()
+  const entries: Parameters<typeof eventSource.replace>[0] = [20, 40].map((time, turn) => ({
+    type: 'event', event: { type: 'turn/start', seq: SessionSeq(turn + 1), time, data: { turn } },
+  }))
+  eventSource.replace(entries.slice(0, 1), false)
+  const reference = { sessionId: 's', binding: { eventSource } } as unknown as SessionReference
   h.mount(<ActivityProvider>
     <ActivityToggle roleId="author" /><ActivityBadge roleId="author" />
     <ActivityTimeline roleId="author" reference={reference}>
+      <textarea aria-label="chat draft" defaultValue="Unsent text" />
       <section aria-label="first"><ActivityTail sessionId="s" turn={0} /></section>
       <section aria-label="next"><ActivityTail sessionId="s" turn={1} /></section>
       <section aria-label="other"><ActivityTail sessionId="other" turn={0} /></section>
@@ -3150,6 +3161,10 @@ it('shows role activity between native turns, filters cards and only drafts a fo
   </ActivityProvider>)
   const first = within(screen.getByLabelText('first'))
   const question = await first.findByText('Is it correct?')
+  const draft = screen.getByLabelText('chat draft')
+  expect(first.getByText('New fact')).toBeTruthy()
+  act(() => eventSource.replace(entries, false))
+  expect(first.queryByText('New fact')).toBeNull()
   expect(screen.getByTitle(en.ui.activityUnread).textContent).toBe('3')
   expect(screen.getByLabelText('other').childElementCount).toBe(0)
   expect(screen.getByLabelText('next').textContent).toContain('New fact')
@@ -3172,6 +3187,8 @@ it('shows role activity between native turns, filters cards and only drafts a fo
   expect(screen.queryByText('Saved note')).toBeNull()
   expect(screen.getByText('New fact')).toBeTruthy()
   fireEvent.click(screen.getByText(en.ui.activityExchange))
+  expect(screen.getByLabelText('chat draft')).toBe(draft)
+  expect(screen.getByDisplayValue('Unsent text')).toBe(draft)
   fireEvent.click(screen.getByText('Is it correct?'))
   fireEvent.click(screen.getByRole('button', { name: en.ui.activityFollow }))
   expect(append).toHaveBeenCalledWith(reference.binding, expect.stringContaining('See the chart'))

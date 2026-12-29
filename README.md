@@ -40,7 +40,7 @@ This fork of [upstream v0.7.0](https://github.com/ZhangjiaxinGZS/dsh-role-team/t
 ![dsh-role-team multi-column federated workbench with live org tree and team panels](docs/assets/en/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.8
+dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.9
 ```
 
 > Web/Desktop profile flags, Mainland China mirror, isolated local build, and lossless `0.6.x` migration are in [Quick Start & Upgrade](#quick-start--upgrade).
@@ -267,14 +267,14 @@ There is no universal topology (forcing 3 layers onto 12 independent tasks slowe
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.8.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.9.tgz
 ```
 
 Set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. The plugin applies the folder on your next question, including chats in legacy automatic sandboxes. Start a new chat if a legacy conversation already has a different custom directory. The model receives a partial file listing and relevant text excerpts. PDF and Office documents require available document tools. Clear the field to give each new session its own folder.
 
 ### Coaching activity (0.7.0-dsh04.8)
 
-Filter the chat by All, My chat, Study, Discussions or Corrections. Cards appear after the relevant turn. Expand earlier activity or select the unread summary to catch up. Opening a card marks it read for the current role only. Either participant can mark all their own cards read.
+Filter the chat by All, My chat, Study, Discussions or Corrections. Cards appear after the relevant turn. Filters only affect activity cards. The conversation and composer stay visible. Expand earlier activity or select the unread summary to catch up. Opening a card marks it read for the current role only. Either participant can mark all their own cards read.
 
 - Expand a card to see questions, replies, reviews, excerpts and links. Disputed claims and completed corrections are labeled separately. Follow up appends a quoted record to the current draft. Only sending the draft calls the model. Displaying cards does not inject the activity log into model context.
 - Turn off **Show role activity in coaching chats** in Defaults to hide the timeline and badges for one role. Visibility defaults to on. Self-study and automatic discussions still require separate opt-in.

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import { needsReview, type ActivityItem, type ActivitySummary } from '../../shared/activity.js'
 import { Notice, useAction, useLoad, useUi, type Ui } from '../ui.js'
@@ -77,14 +77,18 @@ export function ActivityTimeline({ roleId, reference, children }: Props) {
   const [error, setError] = useState('')
   const mode = items.length ? filter : 'activityAll'
   const source = reference.binding.eventSource
+  const watchTurns = items.length > 0 && mode === 'activityAll'
   const boundaries = () => {
-    if (!items.length) return ''
+    if (!watchTurns) return ''
     const entries = source.getSnapshot().entries
     const first = entries?.[0]?.event.seq
     const last = entries?.findLast(e => e.event.type === 'turn/start')?.event.seq
     return String(first) + '/' + last
   }
-  const range = useSyncExternalStore(source.subscribe, boundaries, boundaries)
+  // DSH stores listeners on the event source instance. React calls a bare subscribe without a receiver.
+  const subscribe = useCallback((listener: () => void) =>
+    watchTurns ? source.subscribe(listener) : () => {}, [source, watchTurns])
+  const range = useSyncExternalStore(subscribe, boundaries, boundaries)
   const { byTurn, earlier, hasTurns } = useMemo(() => {
     const byTurn = new Map<number, ActivityItem[]>()
     const earlier: ActivityItem[] = []
@@ -130,7 +134,7 @@ export function ActivityTimeline({ roleId, reference, children }: Props) {
     }
   })
   return <Turns.Provider value={{ ...actions, byTurn, sessionId: reference.sessionId }}>
-    {(!!items.length || visible && load.error) && <div className="rt-timeline" data-expanded={onlyActivity || undefined}>
+    {(!!items.length || visible && load.error) && <div className="rt-timeline">
       <div className="rt-timeline-tabs" role="group" aria-label={t('activityTitle')}>
         {filters.map(f => <button type="button" key={f} aria-pressed={mode === f} onClick={() => setFilter(f)}>{t(f)}</button>)}
       </div>
