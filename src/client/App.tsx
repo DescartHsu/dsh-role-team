@@ -1,3 +1,4 @@
+import { Mark, Brand } from './Mark.js'
 import { useIsMobile } from './mobile.js'
 import { MigrationGate, missingCards, type MigrationRole } from './MigrationGate.js'
 import { UpdateNotice } from './UpdateNotice.js'
@@ -226,7 +227,7 @@ function RoleWorkspace({ recheck }: { recheck: () => void }) {
   return (
     <main className="rt-app" data-dsh-adapt="off" data-mobile={mobile || undefined}>
       {(!mobile || !detail) && <header className="rt-top" data-window-drag>
-        <h1>{t('title')}</h1>
+        <h1><Brand />{t('title')}</h1>
         <nav>
           {(['teams', 'library', 'remoteChat'] as const).map((k) => (
             <button
@@ -238,7 +239,7 @@ function RoleWorkspace({ recheck }: { recheck: () => void }) {
                 open(k)
               }}
             >
-              {t(k)}
+              <Mark name={k} />{t(k)}
             </button>
           ))}
         </nav>
@@ -281,7 +282,7 @@ export function LibrarySettings() {
     path = value ?? data?.configuredPath ?? ''
   return (
     <section className="rt-settings">
-      <h2>{t('libraryPath')}</h2>
+      <h2><Mark name="settings" size={19} />{t('libraryPath')}</h2>
       <code>{data?.activePath}</code>
       <p>{t('pathHint')}</p>
       <form

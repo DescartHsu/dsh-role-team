@@ -6,6 +6,7 @@ import { chatEdit, chatSend, chatStatus } from './role-chat.js'
 import { exchangeSettings, exchangeStatus, exchangeResult, exchangeQuestion } from './exchange.js'
 import { activityItem, activitySummary } from './activity.js'
 import { studyFocus, studySettings } from './study.js'
+import { background, jobId, taskId, knowledgePage } from './background.js'
 import { roleLayout } from './role-layout.js'
 import {
   fileId, memoryMeta, memoryWriteFields, roleMeta, roleAvatar,
@@ -231,7 +232,13 @@ export const runtimeMethods = {
   exchangeNow: [z.strictObject({ roleId: fileId, peerId: fileId.optional(), question: exchangeQuestion.optional() }), exchangeResult],
   studyStatus: [z.strictObject({ roleId: fileId }), indexRecords.role_study.omit({ signals: true, history: true }).extend({
     running: z.boolean(), focus: z.array(studyFocus), hasSignals: z.boolean(),
+    runningTask: taskId.optional(), hasWorkspace: z.boolean(), busy: z.boolean(),
   })],
+  configureBackground: [z.strictObject({ roleId: fileId, settings: background }), z.boolean()],
+  runBackground: [z.strictObject({ roleId: fileId, task: z.union([z.literal('index'), jobId]) }), z.boolean()],
+  stopBackground: [z.strictObject({ roleId: fileId }), z.boolean()],
+  roleKnowledge: [z.strictObject({ roleId: fileId, query: z.string().max(240), offset: z.int().min(0).max(1000000).optional() }), knowledgePage],
+  clearRoleKnowledge: [z.strictObject({ roleId: fileId }), z.boolean()],
   clearStudyHabits: [z.strictObject({ roleId: fileId }), z.boolean()],
   configureStudy: [studySettings.extend({ roleId: fileId }), z.boolean()],
   studyNow: [z.strictObject({ roleId: fileId }), z.boolean()],

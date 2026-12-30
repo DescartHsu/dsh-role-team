@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Notice, useAction, useLoad, useUi } from '../ui.js'
+import { BackgroundPanel } from './BackgroundPanel.js'
 
-export function StudyPanel({ roleId }: { roleId: string }) {
+export function StudyPanel({ roleId, expanded }: { roleId: string; expanded?: boolean }) {
   const { call, t, language } = useUi()
   const { data, error, refresh } = useLoad('study/' + roleId, () => call('studyStatus', { roleId }), 10_000)
   const [wait, setWait] = useState(false)
@@ -24,7 +25,8 @@ export function StudyPanel({ roleId }: { roleId: string }) {
     refresh()
   })
   const running = data.enabled && (study.busy || data.running)
-  return (
+  return (<>
+    {expanded && <BackgroundPanel roleId={roleId} data={data} refresh={refresh} />}
     <section className="rt-study" aria-label={t('studyTitle')}>
       <label className="rt-study-switch">
         <input type="checkbox" checked={data.enabled} disabled={save.busy}
@@ -60,14 +62,17 @@ export function StudyPanel({ roleId }: { roleId: string }) {
         </details>
       )}
       <Notice>{save.error || study.error || error}</Notice>
-      {data.notes.map(note => (
+      {data.notes.length > 0 && <details><summary>{t('bgRecent')} · {data.notes.length}</summary>{data.notes.map(note => (
         <details key={note.topic + '\n' + note.fact}>
           <summary>{note.topic} · {note.fact.slice(0, 22)} · {note.disputed ? t('studyDisputed') : new Date(note.at).toLocaleDateString()}</summary>
           <p>{note.fact}</p>
-          {note.sources.map(s => <small key={s.url}>{s.quote} · {s.url}</small>)}
+          {note.conditions && <p>{note.conditions}</p>}
+          {note.sources.map(s => <small key={s.url}>{s.evidence === 'pdf' ? 'PDF · ' + s.page :
+            s.evidence === 'page' ? t('bgPage') : t('bgSnippet')} · {s.quote} · {s.url}</small>)}
           {note.previous && <small>{t('studyPrevious')} · {note.previous.fact}</small>}
         </details>
-      ))}
+      ))}</details>}
     </section>
+    </>
   )
 }

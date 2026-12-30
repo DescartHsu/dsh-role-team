@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url'
 
 export default defineConfig([
   {
-    entry: { host: 'src/host/index.ts', shared: 'src/shared/index.ts', remote: 'src/shared/remote.ts' },
+    entry: { host: 'src/host/index.ts', shared: 'src/shared/index.ts', remote: 'src/shared/remote.ts',
+      extract: 'src/host/knowledge/extract.ts' },
     format: 'esm',
     platform: 'node',
     dts: false,

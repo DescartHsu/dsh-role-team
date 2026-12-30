@@ -1012,6 +1012,137 @@ it('self-study stops on activity, does not commit late results, and diagnoses mi
   await expect(service.updateActivity({ ...ref, visible: true })).rejects.toThrow()
 })
 
+it('indexes a standalone role incrementally, isolates sources, flags conflicting values and forgets removed files', async () => {
+  const { defaultBackground } = await import('../src/shared/background.js')
+  const created = await service.createRole({ name: 'Manuals', defaultWorkspaceCwd: cwd })
+  if (!created.ok) throw new Error('role')
+  const ref = { roleId: created.status.roleId }
+  const read = async (query = '') => service.roleKnowledge({ ...ref, query })
+  const run = () => service.runBackground({ ...ref, task: 'index' })
+  await writeFile(join(cwd, 'guide.md'), 'QX-47 speed: 5 m/s')
+  await writeFile(join(cwd, 'duplicate.txt'), 'QX-47 speed: 5 m/s')
+  await writeFile(join(cwd, '.hidden.md'), 'hidden test')
+  await writeFile(join(cwd, 'credentials.csv'), 'sensitive test')
+  await writeFile(join(folder, 'outside.md'), 'outside test')
+  await symlink(join(folder, 'outside.md'), join(cwd, 'shortcut.md'))
+  expect(await run()).toBe(false)
+  await service.configureBackground({ ...ref, settings: { ...defaultBackground, local: true } })
+  expect(await run()).toBe(true)
+  expect((await service.studyStatus(ref)).tasks?.[0]).toMatchObject({ result: 'success' })
+  expect(await read('QX-47')).toMatchObject({ documents: 2, unique: 1, results: [{ text: 'QX-47 speed: 5 m/s' }] })
+  const events = (await read()).events
+  await run()
+  expect((await read()).events).toEqual(events)
+  expect((await service.roleKnowledge({ roleId, query: '' })).documents).toBe(0)
+  await writeFile(join(cwd, 'guide.md'), 'QX-47 speed: 12 m/s')
+  await run()
+  expect((await read()).conflicts).toBe(2)
+  expect((await read()).events.some(event => event.kind === 'revision' && event.text.includes('5 → 12'))).toBe(true)
+  expect((await service.roleActivity(ref)).at(-1)).toMatchObject({ outcome: 'conflict' })
+  const disputed = await service.openTraining(ref)
+  await prompt(disputed.sessionId, 'QX-47')
+  const sources = request(disputed.sessionId).messages.filter(m =>
+    m.source?.kind === 'team-training-study' || m.source?.kind === 'team-training-workspace')
+  expect(JSON.stringify(sources)).not.toMatch(/5 m\/s|12 m\/s/)
+  await rm(join(cwd, 'duplicate.txt'))
+  await run()
+  expect(await read()).toMatchObject({ conflicts: 0, documents: 1, results: [{ text: 'QX-47 speed: 12 m/s' }] })
+  await ctx.fiber.dispose()
+  await boot()
+  expect((await read('QX')).results[0].text).toContain('12 m/s')
+  const session = await service.openTraining(ref)
+  await prompt(session.sessionId, 'QX-47')
+  const recalled = JSON.stringify(request(session.sessionId).messages.filter(m => m.source?.kind === 'team-training-study'))
+  expect(recalled).toContain('12 m/s')
+  await service.clearRoleKnowledge(ref)
+  expect((await read()).documents).toBe(0)
+  expect(await run()).toBe(false)
+})
+
+it('runs two roles independently while a third chats and records a retry only for the interrupted role', async () => {
+  const { defaultBackground } = await import('../src/shared/background.js')
+  await ctx.plugin(WebRuntime)
+  const create = async (name: string) => {
+    const result = await service.createRole({ name })
+    if (!result.ok) throw new Error('create')
+    return result.status.roleId
+  }
+  const second = await create('Blue')
+  const third = await create('Red')
+  const other = await create('Green')
+  const firstChat = await service.openTraining({ roleId })
+  const otherChat = await service.openTraining({ roleId: other })
+  for (const id of [roleId, second, third]) {
+    await service.configureStudy({ roleId: id, enabled: true })
+    await service.configureBackground({ roleId: id, settings: { ...defaultBackground, idleMinutes: 0 } })
+  }
+  const searches: AbortSignal[] = []
+  const gate = Promise.withResolvers<void>()
+  const quote = 'QZ-32 uses two parts'
+  ctx.web.registerSearchProvider({ id: 'demo', available: () => true, search: async (_, signal) => {
+    searches.push(signal!)
+    await gate.promise
+    return { sources: [{ url: 'https://example.org/spec', snippet: quote }], truncated: false }
+  } })
+  model.pause = async request => {
+    model.reply = request.system?.includes('Propose 3') ? '{"topics":["Sample model"]}' :
+      request.system?.includes('Review one') ? JSON.stringify({ decision: 'learn', fact: quote, evidence: [{ index: 0, quote }] }) : 'OK'
+  }
+  const study = service['runtime'].study
+  const run = study.tick()
+  try {
+    await vi.waitFor(() => expect(searches).toHaveLength(2))
+    expect(await study.tick(third)).toBe(false)
+    await prompt(otherChat.sessionId, 'Unrelated work')
+    expect(searches.every(signal => !signal.aborted)).toBe(true)
+    await prompt(firstChat.sessionId, 'Back to my role')
+    expect(searches.filter(s => s.aborted)).toHaveLength(1)
+  } finally { gate.resolve(); await run }
+  const interrupted = await service.studyStatus({ roleId })
+  expect(interrupted).toMatchObject({ failureCount: 1, outcome: 'interrupted' })
+  expect(interrupted.lastSuccessAt).toBeUndefined()
+  expect(interrupted.nextRetryAt! - interrupted.lastAttemptAt!).toBeLessThan(10 * 60_000)
+  expect(await service.studyStatus({ roleId: second })).toMatchObject({ outcome: 'learned', failureCount: 0 })
+  expect(await study.tick()).toBe(true)
+  expect(searches).toHaveLength(3)
+  expect(await service.studyStatus({ roleId: third })).toMatchObject({ outcome: 'learned' })
+  expect(await study.tick()).toBe(false)
+  await service.index.study.update(roleId, row => ({ ...row, nextRetryAt: Date.now() - 1 }))
+  expect(await study.tick()).toBe(true)
+  const recovered = await service.studyStatus({ roleId })
+  expect(recovered.lastSuccessAt).toBeGreaterThan(0)
+  expect(recovered.failureCount).toBe(0)
+  expect(recovered.nextRetryAt).toBeUndefined()
+})
+
+it('executes a bounded read-only job using the role index, cites the document and pauses independently', async () => {
+  const { defaultBackground } = await import('../src/shared/background.js')
+  const created = await service.createRole({ name: 'Desk', defaultWorkspaceCwd: cwd })
+  if (!created.ok) throw new Error('role')
+  const ref = { roleId: created.status.roleId }
+  await writeFile(join(cwd, 'manual.txt'), 'Sample model rating QX-42 is 33 kg')
+  const job = { id: 'job-demo', goal: 'Find the sample rating', minutes: 90, enabled: true }
+  const settings = { ...defaultBackground, idleMinutes: 0, local: true, jobs: [job] }
+  await service.configureBackground({ ...ref, settings })
+  await service.runBackground({ ...ref, task: 'index' })
+  let rounds = 0
+  model.pause = async request => {
+    expect(request.tools?.length ?? 0).toBe(0)
+    model.reply = rounds++ ? '{"tool":"finish","report":"33 kg","citations":[0]}' : '{"tool":"search","query":"QX-42"}'
+  }
+  expect(await service['runtime'].study.tick()).toBe(true)
+  const status = await service.studyStatus(ref)
+  expect(status.enabled).toBe(false)
+  expect(status.tasks?.[0]).toMatchObject({ id: job.id, result: 'success', summary: expect.stringContaining('manual.txt') })
+  expect(rounds).toBe(2)
+  expect(await service['runtime'].study.tick()).toBe(false)
+  model.pause = async () => { model.reply = '{"tool":"shell","command":"ignored"}' }
+  await service.runBackground({ ...ref, task: job.id })
+  expect((await service.studyStatus(ref)).tasks?.[0].result).toBe('error')
+  await service.configureBackground({ ...ref, settings: { ...settings, jobs: [{ ...job, enabled: false }] } })
+  expect(await service.runBackground({ ...ref, task: job.id })).toBe(false)
+})
+
 it('moves a legacy training sandbox on the next question and supplies actual local evidence', async () => {
   const first = await service.openTraining({ roleId })
   await prompt(first.sessionId, 'Start in the sandbox')

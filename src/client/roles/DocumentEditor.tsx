@@ -24,6 +24,7 @@ import {
 import { DocumentError, parseMarkdown, serializeMarkdown } from '../../shared/markdown.js'
 import { MoreMenu, Modal, Notice, useAction, useLoad, useUi } from '../ui.js'
 import { RoleDefaultsPanel } from './RoleDefaults.js'
+import { StudyPanel } from './StudyPanel.js'
 
 // Allow intermediate empty or trailing-space names in the form, while the write contract stays strict.
 type Conflict = Extract<EditResult, { code: 'conflict' }>
@@ -101,7 +102,7 @@ export function Documents({
   const localGuard = useRef<ProfileGuard['current']>(null)
   const profileGuard = guard ?? localGuard
   const [panel, setPanel] = useState<{ mode: 'read' } | { mode: 'edit'; initial: FileContents | null } | { mode: 'history'; hash: string }>({ mode: 'read' })
-  const [tab, setTab] = useState<'profile' | 'defaults'>('profile')
+  const [tab, setTab] = useState<'profile' | 'defaults' | 'background'>('profile')
   const buffers = useContext(EditorBuffers)
   const [adding, setAdding] = useState(false)
   const action = useAction()
@@ -202,10 +203,21 @@ export function Documents({
             >
               {t('defaultsTab')}
             </button>
+            {role.data?.file && <button type="button" role="tab" aria-selected={tab === 'background'}
+              onClick={() => {
+                if (tab !== 'background') leaveProfile(profileGuard, {
+                  kind: 'switch', proceed: () => { read(); setTab('background') },
+                })
+              }}>
+              {t('bgTab')}
+            </button>}
           </div>
         </div>
       )}
       <Notice>{role.error || memories.error || (panel.mode === 'read' && role.data?.error)}</Notice>
+      {panel.mode === 'read' && tab === 'background' && (
+        <section className="rt-defaults rt-automation"><StudyPanel roleId={roleId} key={roleId} expanded /></section>
+      )}
       {panel.mode === 'read' && tab === 'defaults' && role.data?.profile && (
         <RoleDefaultsPanel
           key={roleId}

@@ -1,6 +1,7 @@
 import { ActivityProvider, ActivityBadge } from './ActivityTimeline.js'
 import { useRoleDirectory } from './RoleOrganizer.js'
 import { useRoleDrag } from './useRoleDrag.js'
+import { Mark } from '../Mark.js'
 import { AvatarEditor, RoleAvatar, saveRoleAvatar, useRoleAvatar } from './RoleAvatar.js'
 import { useMobileStack } from '../mobile.js'
 import { PaneDivider, paneStyle, usePaneWidths } from '../PaneDivider.js'
@@ -50,10 +51,16 @@ export function RoleLibrary({
   useEffect(() => { if (recoveredAvatar) setAvatarFailure(undefined) }, [recoveredAvatar])
   const guard = useRef<ProfileGuard['current']>(null)
   const directory = useRoleDirectory(roles)
+  const [filter, setFilter] = useState('')
+  const query = roles.length >= 6 ? filter.trim().toLocaleLowerCase() : ''
+  const sections = !query ? directory.sections : directory.sections.map(s => ({
+    ...s, roles: s.roles.filter(id => directory.byId.get(id)?.name.toLocaleLowerCase().includes(query)
+      || s.name.toLocaleLowerCase().includes(query)),
+  })).filter(s => s.roles.length)
   const [folded, setFolded] = useState<string[]>([])
   const grouped = directory.sections.length > 1
   const { listScreen, setScreen } = useMobileStack(mobile, 'role', !!id)
-  const drag = useRoleDrag(!mobile || listScreen ? directory.move : undefined)
+  const drag = useRoleDrag(!query && (!mobile || listScreen) ? directory.move : undefined)
   useEffect(() => {
     if (mobile && !id && !listScreen) setScreen('list')
   }, [mobile, id, listScreen])
@@ -87,20 +94,26 @@ export function RoleLibrary({
               <IconPlusOutlineRegular size={16} />{mobile && t('newRole')}
             </button>
           </header>
+          {roles.length >= 6 && <label className="rt-role-filter">
+            <Mark name="search" /><input type="search" value={filter} aria-label={t('findRole')}
+              placeholder={t('findRole')} onChange={e => setFilter(e.target.value)} />
+          </label>}
+          {query && !sections.length && <small>{t('noRoleFound')}</small>}
           <Notice>{directory.error}</Notice>
           <div ref={drag.badge} className="rt-role-drag" hidden={!drag.dragging} aria-hidden="true">
             {directory.byId.get(drag.dragging)?.name}
           </div>
-          {directory.sections.map(section => <Fragment key={section.id}>
+          {sections.map(section => <Fragment key={section.id}>
             {grouped && (section.id || section.roles.length > 0 || drag.dragging) && (
-              <button className="rt-role-group" data-rt-group={section.id} aria-expanded={!folded.includes(section.id)}
+              <button className="rt-role-group" data-rt-group={section.id} aria-expanded={!!query || !folded.includes(section.id)}
+                disabled={!!query}
                 title={section.name} onClick={() => setFolded(previous => previous.includes(section.id)
                   ? previous.filter(key => key !== section.id) : [...previous, section.id])}>
                 <IconChevronRightOutlineRegular size={13} />
                 <span>{section.name}</span><small>{section.roles.length}</small>
               </button>
             )}
-            {(!grouped || !folded.includes(section.id)) && section.roles.map(roleId => {
+            {(query || !grouped || !folded.includes(section.id)) && section.roles.map(roleId => {
               const r = directory.byId.get(roleId)!
               return (
                 <div key={r.id} className="rt-list-row" data-rt-group={section.id} data-drag={r.id === drag.dragging || undefined}>
@@ -151,8 +164,10 @@ export function RoleLibrary({
           />
         ) : (
           <div className="rt-empty">
+            <Mark name="library" size={32} />
             <h2>{t('emptyRoles')}</h2>
             <p>{t('emptyRoleHint')}</p>
+            <button className="rt-primary" onClick={() => setModal('create')}>{t('firstRole')}</button>
           </div>
         ))}
       </div>

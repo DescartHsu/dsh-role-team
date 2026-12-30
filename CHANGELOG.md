@@ -4,6 +4,13 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-30
+
+- Schedule study and read-only reports independently per role. Track attempts, successful runs, retries and cancellations. Limit concurrency to two, and interrupt only the affected role.
+- Add an opt-in incremental workspace index with isolated PDF and XLSX parsing, source revisions, conflict alerts and a searchable per-role knowledge archive.
+- Support optional trusted HTTPS domains for page and public PDF evidence. Check independent sources with the public suffix list.
+- Refresh navigation, lists, workbench, conversations and settings. Add role and group search, a Tasks & knowledge tab, and responsive layout fixes.
+
 ## [0.7.4] - 2026-12-30
 
 - Press and hold roles in the library to reorder them or move them between groups. Dropping saves the change without switching chats.

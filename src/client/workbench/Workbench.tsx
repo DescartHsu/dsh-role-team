@@ -1,4 +1,5 @@
 import { RoleAvatar } from '../roles/RoleAvatar.js'
+import { Mark } from '../Mark.js'
 import { useMobileStack } from '../mobile.js'
 import { policyEditorTemplates } from '../../shared/policy-editor-templates.js'
 import type { LeaderPolicy } from '../../shared/index.js'
@@ -451,7 +452,9 @@ export function Workbench({
           <>
             <div className="rt-controls">{mobile ? <button onClick={() => setScreen('list')}>{t('back')}</button> : toggle}</div>
             <div className="rt-empty">
+              <Mark name="teams" size={32} />
               <h2>{t(!runs.data ? 'loading' : active.length ? 'selectTeam' : 'emptyTeams')}</h2>
+              {runs.data && !active.length && <p>{t('emptyTeamHint')}</p>}
               <button className="rt-primary" onClick={() => setSetup(true)}>
                 {t('newTeam')}
               </button>

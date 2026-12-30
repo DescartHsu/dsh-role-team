@@ -17,7 +17,7 @@
   <p>
     <a href="https://www.npmjs.com/package/@descart/dsh-role-team"><img src="https://img.shields.io/npm/v/@descart/dsh-role-team?style=flat-square&amp;color=4b6fff" alt="npm version" /></a>
     <img src="https://img.shields.io/badge/DSH-0.4.x-4D6BFE?style=flat-square" alt="DeepSeek Harness compatibility" />
-    <img src="https://img.shields.io/badge/tests-1%2C375%20passing-10b981?style=flat-square" alt="1,375 passing unit tests" />
+    <img src="https://img.shields.io/badge/tests-1%2C385%20passing-10b981?style=flat-square" alt="1,385 passing unit tests" />
     <a href="https://github.com/DescartHsu/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/DescartHsu/dsh-role-team?style=flat-square" alt="GitHub stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangjiaxinGZS/dsh-role-team?style=flat-square" alt="MIT License" /></a>
     <!-- Uncomment after awesome-dsh-plugin PR is merged:
@@ -40,7 +40,7 @@ This fork tracks [upstream 0.7.1 and its follow-up fix](https://github.com/Zhang
 ![dsh-role-team multi-column federated workbench with live org tree and team panels](docs/assets/en/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.7.4
+dsh plugin --profile desktop add @descart/dsh-role-team@0.8.0
 ```
 
 > Web/Desktop profile flags, Mainland China mirror, isolated local build, and lossless `0.6.x` migration are in [Quick Start & Upgrade](#quick-start--upgrade).
@@ -218,7 +218,7 @@ Each of the 7 mechanisms below was engineered from real failure modes surfaced d
 
 ## Benchmarks & Honest Scope
 
-All numbers below come from isolated-host runs with deterministic external graders and independent re-judging (`0` cherry-picking), backed by **1,375** passing automated tests with **3** skipped (48 test files). Raw ledgers, failure breakdowns, and reproduction scripts live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+All numbers below come from isolated-host runs with deterministic external graders and independent re-judging (`0` cherry-picking), backed by **1,385** passing automated tests with **3** skipped (49 test files). Raw ledgers, failure breakdowns, and reproduction scripts live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
 ### A. Multi-Layer Topology Scaling
 
@@ -280,7 +280,7 @@ There is no universal topology (forcing 3 layers onto 12 independent tasks slowe
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.4.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.8.0.tgz
 ```
 
 Set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. The plugin applies the folder on your next question, including chats in legacy automatic sandboxes. Start a new chat if a legacy conversation already has a different custom directory. The model receives a partial file listing and relevant text excerpts. PDF and Office documents require available document tools. Clear the field to give each new session its own folder.
@@ -298,7 +298,7 @@ Use model assignment in the team workbench to route members to different models 
 Verified with DSH `0.4.0-rc.1`, `0.4.0-rc.2` and `0.4.1-alpha.1`. The host accepts later 0.4.x builds within the range. Recheck API compatibility on new releases. Update the active profile on the host and restart DSH. Keep the role library in place. To test another DSH release, pass its CLI entry point as the optional second argument below. The check needs pnpm and uses a temporary profile, synthetic roles and a loopback MQTT broker with no model calls.
 
 ```sh
-npm run check:host -- ./descart-dsh-role-team-0.7.4.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
+npm run check:host -- ./descart-dsh-role-team-0.8.0.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
 ```
 
 ### Coaching activity (0.7.0-dsh04.8)
@@ -322,22 +322,34 @@ Thumbnails are keyed by role ID in the current DSH profile’s plugin storage. T
 Enable **Allow role exchange** under **Defaults** for both roles. No team is required. The switch defaults to off.
 
 - In a coaching chat, send a single line such as `/ask Reviewer: How can I verify the test results?` using the exact role name and 2–400 characters for the question. Or use **Start discussion** in Defaults. An empty recipient selects an opted-in role by specialty keywords. An empty question lets the sender choose a topic.
-- Enable **Discuss when idle** for both roles to allow an exchange after ten idle minutes and six hours since either role last participated. New agent activity interrupts the background discussion. Self-study is optional. With self-study on, an automatically proposed question can share one undisputed public note and recheck its existing public search topic.
+- Enable **Discuss when idle** for both roles to allow an exchange after ten idle minutes and six hours since either role last participated. Activity from either participant interrupts the background discussion. Self-study is optional. With self-study on, an automatically proposed question can share one undisputed public note and recheck its existing public search topic.
 - The recipient answers and the sender reviews. A matching excerpt from another site and agreement on its interpretation are required to mark support or conflict. A disputed note is withheld for later review. Other results stay unverified.
 - Both roles can inspect their latest 12 discussions under Defaults or ask about their last discussion in coaching. Automatic recall uses only relevant, corroborated findings. Disabling stops exchange and recall but keeps history. Deleting a role removes its discussions.
 - Each discussion takes at most three model calls and one search. The rolling 24-hour limit defaults to three per role, adjustable from one to six. Sent, received, failed and interrupted attempts count. Both models can see public names and summaries, discussion content and public study evidence. Manual questions are never used as search queries. Exchange does not access private conversations, role instructions, manual memories or workspace files. Keep confidential information out of summaries and questions.
+
+### Tasks and knowledge for independent roles
+
+Open **Role settings → Tasks & knowledge**. Web study and local indexing have separate switches. Indexing, trusted domains and reports are opt-in. Existing study preferences are retained.
+
+1. Save a dedicated workspace in Defaults. Enable workspace indexing, save, then scan now or wait for the next check. Polling defaults to five minutes. New and modified documents are hashed and deduplicated. Removed files leave retrieval, and changing folders changes the local search scope.
+2. Supported formats include text-layer PDFs, XLSX and UTF-8 Markdown, TXT, RST, CSV and TSV. Each batch processes up to 16 changed files, each limited to 24 MiB and two million characters. Hidden items, common credential names, external links and build folders are skipped. Scanned images need OCR elsewhere. Check the activity log for unreadable files and rescan manually after fixing them.
+3. Search the library by model or keyword. Results include passages, page or spreadsheet row, revision and check time. Conflicting numeric values with matching labels and units are flagged and withheld from automatic recall until resolved by updating the documents and scanning again. Always check variants and operating conditions.
+4. Create reports that repeat at intervals or daily at the DSH host’s local time. Run, pause or delete them individually. Each report can use up to three read-only lookups of recent or matching passages and four model calls. Reports have no shell, file-write or messaging tools. Verify cited evidence before use.
+5. Optionally list trusted manufacturer domains. Search results on these domains and their subdomains can supply HTTPS page content and public PDF evidence. PDF requests go directly to the origin, exposing the host’s network address. Without domains the reviewer works from snippets. Topic planning remains automatic.
+
+Identity and experience remain in the role document and memory cards. Knowledge and revisions use a SQLite database per role under `<library>.knowledge` alongside the role library. Recent activity and schedules remain in DSH storage. Protect the index like the source documents. Indexing runs locally. Chats and reports can send relevant excerpts to the configured model. Turning a source off retains data. Clearing study data removes that role’s index, activity, notes and preferences and pauses schedules. Original documents and prior chats remain.
 
 ### Self-study for individual roles
 
 Check **Self-study** under **Defaults** for any individual role. The switch saves immediately and defaults to off. No team or manual topic entry is needed. **Study now** starts a manual pass with a one-minute cooldown.
 
-- While DSH is running, the host checks once a minute for ten minutes of agent inactivity. Automatic passes are at least six hours apart per role. One runs at a time. Agent activity interrupts research. Requests already issued may still incur charges.
+- DSH checks each minute. One task runs per role with a global cap of two. The default is ten minutes of role-specific idle time and six hours after success. Failures and interruptions back off from five minutes to three hours. Requests already sent may incur charges.
 - The model plans public queries from the role name and summary or the first 600 characters of role instructions if there is no summary. Filters reject common paths, contact details and secret formats but cannot identify every confidential detail. Leave this off for sensitive roles. The planner does not receive raw questions, manual memories or workspace files.
 - While enabled, new human questions in individual coaching chats are classified locally per role. Up to 24 records contain only category IDs, fingerprints of matched public topics and timestamps. Past chats, other roles, team debriefs and other apps are excluded. Switching off pauses collection.
 - Directions need at least two questions within 30 days. Recent and frequent directions carry more weight. Up to three category labels or existing public topics inform the next plan. A shift can reprioritize two topics even when all eight slots are full. **Clear preference history** keeps the notes and requests a fresh plan on the next pass.
 - Each pass searches one topic through DSH and checks up to eight search excerpts using the role’s default model, saved selection or host default. Background search credentials are required. Search and model calls can incur charges. Topics expand every three rounds up to eight, and are replanned when the role description changes.
-- Each topic rotates through discovery and two review passes. At four notes per topic, reviews continue in rotation. A correction requires matching excerpts from two distinct sites. Disputed notes are withheld. Expand a note for sources and its previous finding. Verify product decisions against primary manuals.
-- Up to 32 notes persist in DSH storage per role. Each individual coaching prompt can use up to four notes from active topics. Self-study leaves role instructions, manual lessons and workspace files untouched. Switching off keeps notes and stops searches and new recall. Prior chat history remains.
+- Each topic rotates through discovery and two review passes. Older cards are reviewed first. A correction requires matching excerpts from two distinct sites. Disputed notes are withheld. Expand a note for sources and its previous finding. Verify product decisions against primary manuals.
+- The latest 32 web notes remain available in the quick view. Older notes remain searchable in the archive. Coaching can recall up to four matching passages. When trusted domains are set, automatic corrections also need primary text evidence.
 
 <details>
 <summary>Build and test from a local checkout (isolated loopback profile, zero touch to ~/.dsh)</summary>

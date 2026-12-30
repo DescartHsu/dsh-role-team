@@ -90,6 +90,7 @@ async function references(fs: FileSystem, cwd: string, question: string, signal:
 export function installTrainingWorkspace(
   scope: Context, agent: Agent, row: IndexRecord<'training_sessions'>, roles: string,
   selected: () => string | undefined,
+  indexed: () => boolean = () => false,
 ) {
   if (row.explicitWorkspace) return
   const en = row.locale === 'en'
@@ -119,7 +120,9 @@ export function installTrainingWorkspace(
         const fs = scope.get('fs')
         if (!fs) throw new Error('DSH filesystem unavailable')
         const scanSignal = AbortSignal.any([signal, AbortSignal.timeout(4000)])
-        const data = await references(fs, cwd, question, scanSignal)
+        // The persistent index already supplies verified passages and quarantines conflicting ones.
+        // Avoid reintroducing a quarantined passage through the old just-in-time excerpt path.
+        const data = indexed() ? { cwd, indexed: true } : await references(fs, cwd, question, scanSignal)
         text = (en
           ? 'Current training workspace, partial index and excerpts. File names alone are not evidence. Check the original documents and report unreadable files.'
           : '当前培养工作目录、部分文件索引及摘录。请核对相关原文，不能仅凭文件名推断内容。说明无法读取的文件，不得声称已读完整个目录。')

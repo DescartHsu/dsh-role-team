@@ -3545,6 +3545,31 @@ it('controls role exchange without a team, selects a peer, sets the limit, and d
   expect(call.mock.calls.some(([method]) => method === 'createTeam' || method === 'saveDocument')).toBe(false)
 })
 
+it('configures a local-only daily report from the role task tab and keeps web study disabled', async () => {
+  const call = vi.fn(async (method: string) => {
+    if (method === 'readDocument') return { text: serializeMarkdown({ id: 'author', name: 'Author' }, 'Original'), hash: 'a'.repeat(64) }
+    if (method === 'studyStatus') return { enabled: false, topics: [], notes: [], hasWorkspace: true, running: false, focus: [] }
+    if (method === 'roleKnowledge') return { documents: 0, unique: 0, facts: 0, conflicts: 0, unreadable: 0, results: [], events: [] }
+    if (method === 'configureBackground') return true
+    return []
+  })
+  harness(call).mount(<Documents roleId="author" revision={1} changed={() => {}} />)
+  fireEvent.click(await screen.findByRole('tab', { name: en.ui.bgTab }))
+  fireEvent.click(await screen.findByRole('checkbox', { name: en.ui.bgScan }))
+  fireEvent.click(screen.getByRole('button', { name: /New task/ }))
+  fireEvent.change(screen.getByLabelText(en.ui.bgGoal), { target: { value: 'Summarize document updates' } })
+  fireEvent.click(screen.getByLabelText(en.ui.bgDaily))
+  fireEvent.change(screen.getByLabelText(en.ui.bgScheduleAt), { target: { value: '16:35' } })
+  fireEvent.click(screen.getByRole('button', { name: en.ui.save }))
+  await screen.findByText(en.ui.bgSaved)
+  expect(call).toHaveBeenCalledWith('configureBackground', expect.objectContaining({
+    roleId: 'author', settings: expect.objectContaining({ local: true, jobs: [expect.objectContaining({
+      enabled: true, goal: 'Summarize document updates', dailyAt: '16:35',
+    })] }),
+  }))
+  expect(call.mock.calls.some(([method]) => method === 'configureStudy' || method === 'saveDocument')).toBe(false)
+})
+
 it('enables self-study without asking for topics and pauses independently of the role document', async () => {
   let settings = { enabled: false, topics: [] as string[] }
   let hasSignals = true

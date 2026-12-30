@@ -241,9 +241,10 @@ export class TrainingRuntime {
   }
   async install(agent: Agent, row: Training, team: TeamRuntime, scope: Context = agent.ctx) {
     if (row.mode !== 'debrief') installExchangeChat(scope, agent, team, row.roleId, row.trainingId, row.locale === 'en')
-    installStudyRecall(scope, agent, row.roleId, this.index, row.locale === 'en')
+    installStudyRecall(scope, agent, row.roleId, team, !!row.explicitWorkspace, row.locale === 'en')
     installTrainingWorkspace(scope, agent, row, this.roles.root, () =>
-      this.roles.published(row.roleId)?.role.meta.defaultWorkspaceCwd)
+      this.roles.published(row.roleId)?.role.meta.defaultWorkspaceCwd,
+      () => !!this.index.study.get(row.roleId)?.background?.local)
     const ref = { roleId: row.roleId }
     let base = await this.roles.readDocument(ref)
     const loadSnapshot = async () => {

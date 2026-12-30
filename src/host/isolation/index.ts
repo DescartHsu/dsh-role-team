@@ -20,7 +20,7 @@ function inside(base: string, target: string) {
 export async function workspacePath(path: string, roles: string) {
   if (!isAbsolute(path)) throw new Error('Select an absolute workspace directory')
   const cwd = await realpath(path)
-  if ([roles, join(dirname(roles), 'teams'), join(dirname(roles), 'federation')].some(root => inside(root, cwd) || inside(cwd, root)) || !(await stat(cwd)).isDirectory())
+  if ([roles, roles + '.knowledge', join(dirname(roles), 'teams'), join(dirname(roles), 'federation')].some(root => inside(root, cwd) || inside(cwd, root)) || !(await stat(cwd)).isDirectory())
     throw new Error('Workspace must be a directory separate from the role library')
   return cwd
 }

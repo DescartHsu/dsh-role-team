@@ -855,6 +855,28 @@ export default class RoleTeamService extends TypertRemoteService implements Role
     const { roleId } = runtimeMethods.studyNow[0].parse(input)
     return (await this.readyRuntime()).study.tick(roleId)
   }
+  @Remote async configureBackground(input: Input<'configureBackground'>) {
+    const request = runtimeMethods.configureBackground[0].parse(input)
+    const runtime = await this.readyRuntime()
+    return runtime.ordered('training/' + request.roleId, () => runtime.study.settings(request))
+  }
+  @Remote async runBackground(input: Input<'runBackground'>) {
+    const { roleId, task } = runtimeMethods.runBackground[0].parse(input)
+    return (await this.readyRuntime()).study.tick(roleId, task)
+  }
+  @Remote async stopBackground(input: Input<'stopBackground'>) {
+    const { roleId } = runtimeMethods.stopBackground[0].parse(input)
+    return (await this.readyRuntime()).study.cancel(roleId)
+  }
+  @Remote async roleKnowledge(input: Input<'roleKnowledge'>) {
+    const request = runtimeMethods.roleKnowledge[0].parse(input)
+    return (await this.readyRuntime()).study.library(request)
+  }
+  @Remote async clearRoleKnowledge(input: Input<'clearRoleKnowledge'>) {
+    const { roleId } = runtimeMethods.clearRoleKnowledge[0].parse(input)
+    const runtime = await this.readyRuntime()
+    return runtime.ordered('training/' + roleId, () => runtime.study.clear(roleId))
+  }
   @Remote async rememberExperience({ roleId, body, title, when }: Input<'rememberExperience'>) {
     return (await this.readyRuntime()).training.rememberExperience(roleId, body, title, when)
   }
@@ -920,6 +942,7 @@ export default class RoleTeamService extends TypertRemoteService implements Role
     const runtime = await this.readyRuntime()
     return runtime.ordered('training/' + request.roleId, async () => {
       const result = await runtime.training.deleteRole(request)
+      if (result.ok) runtime.study.remove(request.roleId)
       if (result.ok) await runtime.exchange.remove(request.roleId)
       if (result.ok) await runtime.chat.remove(request.roleId)
       return result

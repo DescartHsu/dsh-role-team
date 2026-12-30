@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { address, room, type ChatEdit, type ChatStatus, type ChatMessage } from '../../shared/role-chat.js'
 import { CopyButton, Notice, useAction, useLoad, useUi } from '../ui.js'
 import { RoleAvatar } from './RoleAvatar.js'
+import { Mark } from '../Mark.js'
 
 type Role = { id: string; name: string }
 type Edit = (edit: ChatEdit, after?: () => void) => void
@@ -153,7 +154,7 @@ function Channel({ role, roles, select }: { role: Role; roles: Role[]; select(id
         <button className="rt-rc-primary" type="button" onClick={send} disabled={!online || action.busy || !text.trim()}>{t('send')}</button>
       </div>
       <small>{online ? t('rcTurnsNote') : t('rcReady')}</small>
-    </section> : <div className="rt-rc-empty">{t('rcEmpty')}</div>}
+    </section> : <div className="rt-rc-empty"><Mark name="remoteChat" size={32} /><h2>{t('rcEmpty')}</h2><p>{t('rcConnect')}</p></div>}
   </div>
 }
 

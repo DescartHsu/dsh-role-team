@@ -13,5 +13,5 @@ export type ActivityItem = z.infer<typeof activityItem>
 export type ActivitySummary = z.infer<typeof activitySummary>
 export function needsReview(item: ActivityItem) {
   return item.kind === 'exchange' ? item.check === 'conflict'
-    : item.outcome === 'corrected' || item.outcome === 'disputed'
+    : ['corrected', 'disputed', 'conflict', 'revision'].includes(item.outcome)
 }

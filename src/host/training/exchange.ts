@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Input } from '../../shared/index.js'
 import type { Discussion, ExchangeResult } from '../../shared/exchange.js'
 import type { StudyNote } from '../../shared/study.js'
+import { archive, journal, knowledge, putNote } from '../knowledge/storage.js'
 import type { TeamRuntime } from '../team-runtime/index.js'
 import { discuss, type Expert } from './exchange-dialogue.js'
 
@@ -38,7 +39,7 @@ export class RoleExchange {
     return row.enabled && (!automatic || row.automatic) && !!this.runtime.roles.published(id)
   }
   private ready(id: string) {
-    return this.active(id, true) && this.remaining(id) > 0 &&
+    return !this.runtime.study.isRunning(id) && this.runtime.study.idle(id) && this.active(id, true) && this.remaining(id) > 0 &&
       Date.now() - (this.history(id)[0]?.at ?? 0) >= 6 * hour
   }
   private peers(id: string) {
@@ -76,8 +77,9 @@ export class RoleExchange {
   cancel(id: string) {
     if (this.task?.ids.includes(id)) this.task.controller.abort()
   }
-  interruptIdle() {
-    if (this.task?.automatic) this.task.controller.abort()
+  includes(id: string) { return !!this.task?.ids.includes(id) }
+  interruptIdle(id?: string) {
+    if (this.task?.automatic && (!id || this.includes(id))) this.task.controller.abort()
   }
   async stop() {
     this.stopped = true
@@ -87,7 +89,7 @@ export class RoleExchange {
   get running() { return !!this.task }
 
   async idle() {
-    if (this.stopped || this.running || this.runtime.native.ctx.agents.list().some(a => a.status === 'running')) return
+    if (this.stopped || this.running || this.runtime.study.full) return
     const eligible = this.store.exchange.list().filter(p => p.enabled && p.automatic && this.ready(p.roleId))
     if (eligible.length < 2) return
     const lastSent = (id: string) => this.history(id).find(d => d.from === id)?.at ?? 0
@@ -96,7 +98,7 @@ export class RoleExchange {
   }
 
   async start(input: Input<'exchangeNow'>, automatic = false, external?: AbortSignal): Promise<ExchangeResult> {
-    if (this.task || this.stopped || this.runtime.study.running) return 'busy'
+    if (this.task || this.stopped || this.runtime.study.full || this.runtime.study.isRunning(input.roleId)) return 'busy'
     const task: Task = { controller: new AbortController(), ids: [input.roleId], automatic }
     this.task = task
     const signal = AbortSignal.any([task.controller.signal, AbortSignal.timeout(120_000), ...(external ? [external] : [])])
@@ -128,7 +130,7 @@ export class RoleExchange {
       if (!this.active(from, automatic)) return 'disabled' as const
       if (!this.remaining(from)) return 'limit' as const
       if (automatic && !this.ready(from)) return 'busy' as const
-      const candidates = this.peers(from).filter(p => (!input.peerId || p.id === input.peerId) &&
+      const candidates = this.peers(from).filter(p => !this.runtime.study.isRunning(p.id) && (!input.peerId || p.id === input.peerId) &&
         (!automatic || this.ready(p.id)))
       if (!candidates.length) return 'unavailable' as const
       const available = candidates.filter(p => this.remaining(p.id))
@@ -189,6 +191,11 @@ export class RoleExchange {
       const match = row.notes.find(n => n.topic === note.topic && n.at === note.at && n.fact === note.fact)
       if (!match) return
       match.disputed = true
+      knowledge(this.runtime.roles.root, id, db => {
+        archive(db, row)
+        putNote(db, match)
+        journal(db, 'web', 'disputed', JSON.stringify(match))
+      })
       await this.store.study.put(row)
     })
   }

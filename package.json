@@ -1,6 +1,6 @@
 {
   "name": "@descart/dsh-role-team",
-  "version": "0.7.4",
+  "version": "0.8.0",
   "description": "DSH 0.4.x fork with role workspaces, self-study, avatars and encrypted remote chat. Federated multi-root multi-agent team workbench with arbitrary-depth org trees, one-hop department encapsulation, Team Charter and Scoped Briefs, plain-text Markdown role library, layered scenario-triggered memory, and temporary seats for DeepSeek Harness.",
   "type": "module",
   "engines": {
@@ -133,10 +133,16 @@
   },
   "dependencies": {
     "diff": "8.0.4",
+    "fflate": "0.8.4",
+    "html-to-text": "10.0.1",
+    "ipaddr.js": "2.5.0",
     "libsodium-wrappers": "0.9.0",
     "mqtt": "5.18.1",
     "proper-lockfile": "4.1.2",
+    "read-excel-file": "9.3.34",
     "semver": "7.8.6",
+    "tldts": "7.6.10",
+    "unpdf": "3.1.1",
     "yaml": "^2.8.1",
     "zod": "4.6.6"
   },
@@ -212,6 +218,7 @@
     "@deepseek-ai/dsh-typert-registry": "0.4.0-rc.1",
     "@deepseek-ai/dsh-web": "0.4.0-rc.1",
     "@testing-library/react": "^16.3.3",
+    "@types/html-to-text": "9.0.4",
     "@types/node": "^24.10.0",
     "@types/proper-lockfile": "^4.1.4",
     "@types/react": "^18.3.31",
