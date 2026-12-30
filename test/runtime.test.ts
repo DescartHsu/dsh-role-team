@@ -2932,11 +2932,18 @@ it('uses the effective prompt on first entry and after recomposing a managed age
   expect(JSON.stringify(surface.filter(m => m.role === 'system'))).not.toContain('rule-one')
   expect(JSON.stringify(surface.filter(m => m.role === 'user'))).toMatch(/rule-one[\s\S]*read_team_brief/)
   complete()
-  await ctx.agentPresets.recompose(agent.ctx, 'standard')
-  agent.session.append('agent-preset/selected', { agentPreset:'standard' })
-  await prompt(id, 'back to standard')
-  expect(JSON.stringify(request(id).messages.filter(m => m.role === 'system'))).toContain('rule-one')
-  expect(request(id).tools?.map(t => t.name)).not.toContain('session_search')
+  const registry = ctx.agentPresets
+  if ('recompose' in registry && typeof registry.recompose === 'function') {
+    await registry.recompose(agent.ctx, 'standard')
+    agent.session.append('agent-preset/selected', { agentPreset:'standard' })
+    await prompt(id, 'back to standard')
+    expect(JSON.stringify(request(id).messages.filter(m => m.role === 'system'))).toContain('rule-one')
+    expect(request(id).tools?.map(t => t.name)).not.toContain('session_search')
+  } else {
+    // 0.4.1 removed recompose and locks the preset once a turn starts.
+    await expect(ctx.agentPresets.select(agent, 'standard')).rejects.toMatchObject({ code: 'agent-preset/locked' })
+    expect(ctx.agentPresets.composedPreset(agent.ctx)).toBe('custom')
+  }
   const min = await newTeam('Minimal first entry')
   const minimal = ctx.agents.get(min.run.rootSessionId as SessionId)!
   await ctx.agentPresets.select(minimal, 'minimal')

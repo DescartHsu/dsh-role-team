@@ -16,8 +16,8 @@
   </p>
   <p>
     <a href="https://www.npmjs.com/package/@descart/dsh-role-team"><img src="https://img.shields.io/npm/v/@descart/dsh-role-team?style=flat-square&amp;color=4b6fff&amp;label=npm" alt="npm 版本" /></a>
-    <img src="https://img.shields.io/badge/DSH-0.4.0-rc.1-4D6BFE?style=flat-square" alt="DeepSeek Harness 兼容版本" />
-    <img src="https://img.shields.io/badge/tests-1%2C307%20passing-10b981?style=flat-square" alt="1,307 项自动化测试通过" />
+    <img src="https://img.shields.io/badge/DSH-0.4.x-4D6BFE?style=flat-square" alt="DeepSeek Harness 兼容版本" />
+    <img src="https://img.shields.io/badge/tests-1%2C369%20passing-10b981?style=flat-square" alt="1,369 项自动化测试通过" />
     <a href="https://github.com/DescartHsu/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/DescartHsu/dsh-role-team?style=flat-square" alt="GitHub Stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangjiaxinGZS/dsh-role-team?style=flat-square&amp;label=%E8%AE%B8%E5%8F%AF" alt="MIT 许可证" /></a>
     <!-- awesome-dsh-plugin PR 合并后取消注释：
@@ -26,7 +26,7 @@
   </p>
 </div>
 
-本包基于 [上游 v0.7.0](https://github.com/ZhangjiaxinGZS/dsh-role-team/tree/v0.7.0)，适配 DSH `0.4.0-rc.1`。与原版共用角色目录和服务名，同一配置中只启用一个版本。
+本包同步至 [上游 0.7.1 及后续修复](https://github.com/ZhangjiaxinGZS/dsh-role-team/commit/52bbd8205abbdead049dd0cc2c9d2bb4940bc068)。本分支面向 DSH `0.4.x`。与原版共用角色目录和服务名，同一配置中只启用一个版本。
 
 > **先看一组反直觉的实测**（25 个模块、851 项测试的真实开源库 **Jinja** 从零重写，同模型、50 分钟限时）：
 > - **1 个带全套规范的 AI 单干**：熬到超时，只过了一半（`493/851`）
@@ -36,7 +36,7 @@
 ![dsh-role-team 多栏联邦团队工作台：同屏并行推进多层组织、实时成员结构与四标签团队面板](docs/assets/zh/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.7.0-dsh04.11
+dsh plugin --profile desktop add @descart/dsh-role-team@0.7.2
 ```
 
 > 中国大陆加速镜像、Web / Desktop 分端安装、本地源码隔离试跑及 `0.6.x` 一键迁移，见文末 [快速开始与升级迁移](#快速开始与升级迁移)。
@@ -229,7 +229,7 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 
 ## 双判实测与诚实适用边界
 
-全部数据均产自隔离真实 DeepSeek Harness 宿主、外部确定性评测器与独立复核（零挑样本）。本版本共运行 40 个测试文件，**1,307 项通过，3 项跳过**。完整原始账本、失败样本与复现脚本见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
+全部数据均产自隔离真实 DeepSeek Harness 宿主、外部确定性评测器与独立复核（零挑样本）。本版本共运行 48 个测试文件，**1,369 项通过，3 项跳过**。完整原始账本、失败样本与复现脚本见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
 
 <p align="center">
   <img src="docs/articles/assets/fig9-layers-contrast.png" alt="单人 vs 2 层 vs 3 层 vs 4 层在 Jinja 851 与 Cookiecutter 367 上的实测对比" width="88%" />
@@ -290,15 +290,25 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 
 ## 快速开始与升级迁移
 
-- DeepSeek Harness `0.4.0-rc.1` · Node.js `^24.22.3 || >=26.13.1`
+- DeepSeek Harness `>=0.4.0-rc.1 <0.5.0-0` · Node.js `^24.22.3 || >=26.13.1`
 
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.0-dsh04.11.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.2.tgz
 ```
 
 新建角色时或在「角色设定 → 默认配置」中设置「培养工作目录」，选择角色库以外的已有文件夹。插件从下一次提问开始使用该目录，支持从旧版自动沙箱切换。旧版中已指定其他目录的会话请点「新对话」。插件会向模型提供部分文件名及相关文本摘录，PDF 和 Office 文档需由模型调用可用工具查阅。清空设置后，每次新建对话会分配独立目录。
+
+### 0.7.2 更新和兼容性
+
+在团队工作台的「模型分配」中为成员指定模型和推理档位，或切到「全部角色默认」批量调整角色设置。方案可保存复用。阅读历史消息时，队员报告和流式回复会保留阅读位置。换帅时会交接章程和小组简报。本分支保留独立目录、头像、自主学习、培养动态和加密远程聊天。
+
+已验证 DSH `0.4.0-rc.1`、`0.4.0-rc.2` 和 `0.4.1-alpha.1`。允许后续 0.4.x 版本通过宿主版本检查，具体接口仍需复测。升级时请在实际运行 DSH 的机器上更新相同配置并重启，无需删除角色库。开发者可以用下面的命令对其他版本的 DSH 做一次独立安装和启动检查。第二个参数为待测 DSH 的 CLI 脚本路径，省略时使用开发依赖。测试需要 pnpm，使用临时角色和本机 MQTT 服务，不调用模型。
+
+```sh
+npm run check:host -- ./descart-dsh-role-team-0.7.2.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
+```
 
 ### 培养会话动态（0.7.0-dsh04.8）
 

@@ -350,8 +350,8 @@ it('delivers role-specific policy and exposes only neighboring role duties', asy
     if (agent === chief) {
       expect(policy).toMatch(/<team-leader-policy\b/)
       expect(policy).toContain('mode="delegate"')
-      expect(policy).toContain('update_scoped_brief')
       expect(policy).toContain('update_team_charter')
+      expect(policy).not.toContain('update_scoped_brief')
       expect(policy).toContain('end your turn')
     } else if (agent === manager) {
       expect(policy).toMatch(/<group-supervisor-policy\b/)
@@ -615,7 +615,7 @@ it('saves and clears a shared charter with CAS and rejects charter writes in a o
   expect(saved).toMatchObject({ ok: true, charter: { revision: 1, text: 'Shared milestone' } })
   expect((await service.getFederatedTeam({ runId })).charter).toEqual(saved.charter)
   expect(await change('Late edit', null)).toMatchObject({ ok: false, error: 'BRIEF_CONFLICT' })
-  await expect(change('字'.repeat(501), saved.charter!.hash)).rejects.toThrow()
+  await expect(change('字'.repeat(901), saved.charter!.hash)).rejects.toThrow()
   expect(await change('', saved.charter!.hash)).toEqual({ ok: true, charter: null })
   const solo = await service.createFederatedTeam({ operationId: 'solo', title: 'Solo', workspaceCwd: cwd, leaderSeatId: 'only',
     seats: [{ seatId: 'only', displayName: 'Solo', parentSeatId: null, roleId }] })
@@ -837,6 +837,8 @@ it('preserves sessions on transfer, retargets schedules before archive/reset and
   const ws = await ctx.workspaceRegistry.resolveByPath(cwd)
   expect(ws?.sessionIds).toEqual([next.currentSessionId])
   const leaf = moved.seats.find((s) => s.seatId === 'worker')!
+  // Promoted manager's old group brief is automatically archived (preserved) on leader transfer.
+  expect(moved.briefs.find((row) => row.briefId === t.briefs[0].briefId)?.archived).toBe(true)
   const b = t.briefs[0]
   await expect(
     service.moveTeamAttachment({
@@ -850,7 +852,7 @@ it('preserves sessions on transfer, retargets schedules before archive/reset and
         targetSeatId: leaf.seatId,
       },
     }),
-  ).rejects.toThrow(/BRIEF_TARGET_MUST_HAVE_REPORTS/)
+  ).rejects.toThrow(/BRIEF_CONFLICT|BRIEF_TARGET_MUST_HAVE_REPORTS/)
   expect(ctx.agents.get(old.currentSessionId as SessionId)!.session).toBe(oldSession)
   expect(
     oldSession
@@ -1039,7 +1041,7 @@ it.each([
     .toContainEqual(expect.objectContaining({ ownerSeatId: 'manager', text: args.text }))
 })
 
-it('preserves the original actor of charter and scoped brief tool writes after leadership transfer', async () => {
+it('preserves the original actor of charter and archives a promoted supervisor brief after leadership transfer', async () => {
   const team = await org()
   const { runId, topologyRevision } = team.run
   const call = async (seatId: string, name: string, text: string) => {
@@ -1047,7 +1049,6 @@ it('preserves the original actor of charter and scoped brief tool writes after l
     expect(result.isError, hostText(result.content)).toBeFalsy()
   }
   await call('chief', 'update_team_charter', 'Shared delivery criteria')
-  await call('chief', 'update_scoped_brief', 'Chief group instructions')
   await call('manager', 'update_scoped_brief', 'Manager group instructions')
 
   const briefDir = join(folder, 'federation', 'briefs', runId)
@@ -1059,8 +1060,7 @@ it('preserves the original actor of charter and scoped brief tool writes after l
   expect(before).toMatchObject({
     charter: { updatedBySeatId: 'chief', updatedByRole: 'leader' },
     briefs: expect.arrayContaining([
-      expect.objectContaining({ ownerSeatId: 'chief', updatedBySeatId: 'chief', updatedByRole: 'leader' }),
-      expect.objectContaining({ ownerSeatId: 'manager', updatedBySeatId: 'manager', updatedByRole: 'supervisor' }),
+      expect.objectContaining({ ownerSeatId: 'manager', updatedBySeatId: 'manager', updatedByRole: 'supervisor', archived: false }),
     ]),
   })
   const parentBySeat = { chief: 'manager', manager: null, worker: 'chief', sibling: 'manager' } as const
@@ -1070,7 +1070,15 @@ it('preserves the original actor of charter and scoped brief tool writes after l
       ({ ...seat, parentSeatId: parentBySeat[seat.seatId as keyof typeof parentBySeat] })) },
   })
   expect(swapped.run.leaderSeatId).toBe('manager')
-  expect(await stored()).toEqual(before)
+  const after = await stored()
+  expect(after.charter).toEqual(before.charter)
+  expect(after.briefs).toContainEqual(expect.objectContaining({
+    ownerSeatId: 'manager',
+    text: 'Manager group instructions',
+    updatedBySeatId: 'manager',
+    updatedByRole: 'supervisor',
+    archived: true,
+  }))
 })
 
 it.each([['idle', 'next-turn'], ['running', 'next-turn']] as const)(
@@ -1206,7 +1214,7 @@ it('restores all six context projections after compaction and immediately syncs 
   const { runId } = team.run
   const agent = (seatId: string) => ctx.agents.get(team.seats.find(seat => seat.seatId === seatId)!.currentSessionId as SessionId)!
   const lead = agent('chief'), manager = agent('manager')
-  const kinds = ['team-topology', 'team-policy', 'team-charter', 'team-scoped-brief', 'team-own-scoped-brief', 'team-task-reminder']
+  const kinds = ['team-topology', 'team-policy', 'team-charter', 'team-own-scoped-brief', 'team-task-reminder']
   const notices = (kind: string) => manager.session.ownEvents().filter(event => event.type === 'user/message')
     .filter(event => event.data.source.kind === kind)
   async function task(subject: typeof manager, name: string, args: Record<string, unknown>) {
@@ -1215,7 +1223,6 @@ it('restores all six context projections after compaction and immediately syncs 
     return result.value as { taskId: string }
   }
   expect(await service.saveTeamCharter({ runId, text: 'Team acceptance criteria', expectedHash: null })).toMatchObject({ ok: true })
-  expect(await service.saveScopedBrief({ runId, ownerSeatId: 'chief', expectedHash: null, text: 'Lead group brief' })).toMatchObject({ ok: true })
   await task(manager, 'team_task_create', { title: 'Manager pending' })
   const { taskId } = await task(manager, 'team_task_create', { title: 'Move across reporting lines', owner: 'worker' })
   const complete = await task(manager, 'team_task_create', { title: 'Already closed' })
@@ -1231,7 +1238,7 @@ it('restores all six context projections after compaction and immediately syncs 
     status: 'pending', ownerSeatId: 'worker', assignedBySeatId: 'manager', needsHandoff: true,
   })
   await prompt(manager.id, 'Start context check.')
-  expect(kinds.map(kind => notices(kind).length)).toEqual([1, 1, 1, 1, 1, 1])
+  expect(kinds.map(kind => notices(kind).length)).toEqual([1, 1, 1, 1, 1])
   expect(notices('team-task-reminder')[0].data.content).toMatchObject([{
     type: 'text', text: 'There are 2 open tasks on the board (1 needing handoff). Check team_task_list as needed.',
   }])
@@ -1254,7 +1261,7 @@ it('restores all six context projections after compaction and immediately syncs 
     shadowedTokenCount: 100, provider: 'fixture', model: 'fixture',
   })
   await prompt(manager.id, 'Resume from compacted context.')
-  expect(kinds.map(kind => notices(kind).filter(event => event.seq > compaction.seq).length)).toEqual([1, 1, 1, 1, 1, 1])
+  expect(kinds.map(kind => notices(kind).filter(event => event.seq > compaction.seq).length)).toEqual([1, 1, 1, 1, 1])
   expect(kinds.map(kind => notices(kind).at(-1)?.data.content)).toEqual(before.map(event => event.data.content))
   const resumedContext = model.requests.findLast(request => request.sessionId === manager.id)?.messages
   for (const item of before) {
@@ -1262,7 +1269,7 @@ it('restores all six context projections after compaction and immediately syncs 
     for (const { text } of blocks) expect(JSON.stringify(resumedContext)).toContain(JSON.stringify(text).slice(1, -1))
   }
   await prompt(manager.id, 'Continue without another compaction.')
-  expect(kinds.map(kind => notices(kind).filter(event => event.seq > compaction.seq).length)).toEqual([1, 1, 1, 1, 1, 1])
+  expect(kinds.map(kind => notices(kind).filter(event => event.seq > compaction.seq).length)).toEqual([1, 1, 1, 1, 1])
   await federationRuntime().settlement.flush()
   await lead.whenIdle()
 })
@@ -1370,15 +1377,26 @@ it('preserves controlled business failures through the RC gateway wire serialize
   expect(await fail('commitTeamReorg', { operationId: 'busy', expectedTopologyRevision: 1, draft: { leaderSeatId: 'manager' } }))
     .toEqual({ code: 'TEAM_BUSY_REORG_BLOCKED', message: 'TEAM_BUSY_REORG_BLOCKED', details: { blockingSeatNames: ['Worker'] } })
   busy.mockRestore()
-  await call('saveScopedBrief', { runId, ownerSeatId: 'chief', text: 'x'.repeat(100), expectedHash: null })
-  const brief = team.briefs.find(b => b.ownerSeatId === 'manager')!
+  // Add a second middle manager (sibling -> extra leaf) so BRIEF_TARGET_OCCUPIED tests manager-to-manager transfer.
+  const withSecondMgr = await service.commitTeamReorg({
+    runId, operationId: 'add-second-manager', expectedTopologyRevision: team.run.topologyRevision,
+    draft: {
+      leaderSeatId: 'chief',
+      seats: [
+        ...team.seats.map(({ status: _, tenure: __, updatedAt: ___, ...s }) => s),
+        { runId, seatId: 'leaf2', parentSeatId: 'sibling', displayName: 'Leaf2', roleId, currentGeneration: 1, currentSessionId: 'rt-root-leaf2' },
+      ],
+    },
+  })
+  expect(await call('saveScopedBrief', { runId, ownerSeatId: 'sibling', text: 'x'.repeat(100), expectedHash: null })).toMatchObject({ ok: true })
+  const brief = withSecondMgr.briefs.find(b => b.ownerSeatId === 'manager')!
   const move = (targetSeatId: string, expectedHash = brief.hash) => fail('moveTeamAttachment', {
     operationId: crypto.randomUUID(), kind: 'brief', change: { briefId: brief.briefId,
       expectedBindingRevision: brief.bindingRevision, expectedHash, targetSeatId },
   })
   expect(await move('worker')).toMatchObject({ code: 'BRIEF_TARGET_MUST_HAVE_REPORTS' })
-  expect(await move('chief', 'stale')).toMatchObject({ code: 'BRIEF_CONFLICT' })
-  expect(await move('chief')).toEqual({ code: 'BRIEF_TARGET_OCCUPIED', message: 'BRIEF_TARGET_OCCUPIED',
+  expect(await move('sibling', 'stale')).toMatchObject({ code: 'BRIEF_CONFLICT' })
+  expect(await move('sibling')).toEqual({ code: 'BRIEF_TARGET_OCCUPIED', message: 'BRIEF_TARGET_OCCUPIED',
     details: { source: { preview: 'handoff notes' }, target: { preview: 'x'.repeat(80) } } })
   expect(await fail('changeTeamSchedule', { id: 'missing', action: 'run', expectedUpdatedAt: null }))
     .toEqual({ code: 'ADDRESS_UNAVAILABLE', message: 'ADDRESS_UNAVAILABLE', details: {} })
@@ -1749,6 +1767,7 @@ it.each(['human followup', 'child question'] as const)('keeps a real wait open f
   const a = hostAgent(team, 'operator-a'), b = hostAgent(team, 'operator-b'), delegate = hostAgent(team, 'delegate')
   const { settlement } = federationRuntime()
   const releaseDelegate = Promise.withResolvers<void>()
+  const waitObserved = Promise.withResolvers<void>()
   const activeLookup = vi.spyOn(settlement, 'activeDelegationsOf')
   let steps = 0, delegateSteps = 0
   model.script = async request => {
@@ -1756,6 +1775,8 @@ it.each(['human followup', 'child question'] as const)('keeps a real wait open f
       await releaseDelegate.promise
       if (interrupt === 'child question' && delegateSteps++ === 0)
         return { calls: [hostMessage('Operator A', 'Which input should I use?', 'question')] }
+      // Keep the delegate running until the parent has sampled its status.
+      await waitObserved.promise
       return { text: 'Delegate finished its response.' }
     }
     if (request.sessionId === a.id) {
@@ -1792,8 +1813,10 @@ it.each(['human followup', 'child question'] as const)('keeps a real wait open f
       },
     ]))
     if (interrupt === 'human followup') expect(delegate.status).toBe('running')
+    waitObserved.resolve()
     await run
   } finally {
+    waitObserved.resolve()
     releaseDelegate.resolve()
     await Promise.allSettled([run, delegate.whenIdle()])
     await settlement.flush()
@@ -1909,8 +1932,8 @@ it('flips resolved tools after idle leadership transfer and projects the latest 
     .filter(event => event.type === 'user/message').findLast(event => event.data.source.kind === kind)
   const noticeText = (agent: HostAgent, kind: string) => hostText(lastNotice(agent, kind)?.data.content ?? [])
 
-  await checkTools(lead, supervisorTools)
-  await checkTools(manager, supervisorTools.slice(1))
+  await checkTools(lead, ['update_team_charter', 'interrupt_agent'])
+  await checkTools(manager, ['update_scoped_brief', 'interrupt_agent'])
   await checkTools(promoted, [])
   const initialCharter = 'Initial charter: validate the published API before handing off.'
   const charterWrite = await hostTool(lead, { name: 'update_team_charter', args: { text: initialCharter } })
@@ -1927,8 +1950,8 @@ it('flips resolved tools after idle leadership transfer and projects the latest 
       ({ ...seat, parentSeatId: parentBySeat[seat.seatId as keyof typeof parentBySeat] })) },
   })
   expect(moved.run.leaderSeatId).toBe('worker')
-  await checkTools(promoted, supervisorTools)
-  await checkTools(manager, supervisorTools.slice(1))
+  await checkTools(promoted, ['update_team_charter', 'interrupt_agent'])
+  await checkTools(manager, ['update_scoped_brief', 'interrupt_agent'])
   await checkTools(lead, [])
 
   await prompt(promoted.id, 'Inspect the inherited charter.')
@@ -1941,7 +1964,6 @@ it('flips resolved tools after idle leadership transfer and projects the latest 
   await manager.whenIdle()
 
   const latestCharter = 'Revised charter: run the compatibility suite before publishing.'
-  const latestBrief = 'Direct brief: record the compatibility suite result.'
   const dispatch = 'Start the compatibility check under the revised charter.'
   let issued = false
   model.script = async request => {
@@ -1949,21 +1971,18 @@ it('flips resolved tools after idle leadership transfer and projects the latest 
     issued = true
     return { calls: [
       { name: 'update_team_charter', args: { text: latestCharter } },
-      { name: 'update_scoped_brief', args: { text: latestBrief } },
       hostMessage('Manager', dispatch, 'assign'),
     ] }
   }
   const requestStart = model.requests.length
-  await prompt(promoted.id, 'Revise the charter and brief, then dispatch.')
+  await prompt(promoted.id, 'Revise the charter, then dispatch.')
   await manager.whenIdle()
   await settlement.flush()
   const firstDispatch = model.requests.slice(requestStart).find(request => request.sessionId === manager.id)
   const context = JSON.stringify(firstDispatch?.messages)
   expect(context).toContain(dispatch)
   expect(context).toContain(latestCharter)
-  expect(context).toContain(latestBrief)
   expect(noticeText(manager, 'team-charter')).toContain(latestCharter)
-  expect(noticeText(manager, 'team-scoped-brief')).toContain(latestBrief)
 })
 
 it('enforces real task readiness and write-scope warnings, then reports readable Gen 1 and Gen 2 labels', async () => {
@@ -2900,7 +2919,9 @@ it.each([
   const kinds = () => latest().map(m => m.source?.kind)
   expect(kinds()).toEqual(expect.arrayContaining(['team-topology', 'team-policy']))
   ctx.on('agent/request-finish', ({ reason }, next) =>
-    reason.kind === 'error' && reason.failure.code === 'FIXTURE_RETRY' ? Promise.resolve({ kind: 'retry' as const }) : next())
+    reason.kind === 'error' && reason.failure.code === 'FIXTURE_RETRY'
+      ? Promise.resolve({ kind: 'retry' as const })
+      : next())
   const original = model.stream.bind(model)
   let overflow = true, transient = true
   const stream = vi.spyOn(model, 'stream').mockImplementation(async function* (request): AsyncIterable<StreamChunk> {
@@ -3062,33 +3083,35 @@ it.each(['delegate', 'balanced', 'custom'] as const)('persists and clears scoped
   const manager = hostAgent(team, 'manager')
   const lead = hostAgent(team, 'chief')
   const worker = hostAgent(team, 'worker')
-  const write = (agent: HostAgent, text: string, ownScopes?: string[], expectedHash?: string) =>
+  const writeCharter = (agent: HostAgent, text: string, ownScopes?: string[], expectedHash?: string) =>
+    hostTool(agent, { name: 'update_team_charter', args: { text, ownScopes, expectedHash } })
+  const writeBrief = (agent: HostAgent, text: string, ownScopes?: string[], expectedHash?: string) =>
     hostTool(agent, { name: 'update_scoped_brief', args: { text, ownScopes, expectedHash } })
   const root = rootBinding(team.seats.find(s => s.seatId === 'chief')!)
   const state = () => federationRuntime().settlement.delegationStateOf(root)
   expect(ctx.tools.get('update_scoped_brief', worker)).toBeUndefined()
-  expect((await write(worker, 'Unauthorized', ['.'])).isError).toBe(true)
-  expect((await write(lead, 'Direct task', [' ./doc/ ', 'doc'])).value).toMatchObject({ ownScopes: ['doc'] })
-  expect((await write(lead, 'Stale', [], 'wrong-hash')).isError).toBe(true)
-  expect((await write(lead, 'Updated')).value).toMatchObject({ ownScopes: ['doc'] })
-  expect((await write(manager, 'Own appendix', ['doc/a'])).value).toMatchObject({
+  expect(ctx.tools.get('update_scoped_brief', lead)).toBeUndefined()
+  expect((await writeBrief(worker, 'Unauthorized', ['.'])).isError).toBe(true)
+  expect((await writeCharter(lead, 'Direct task', [' ./doc/ ', 'doc'])).value).toMatchObject({ ownScopes: ['doc'] })
+  expect((await writeCharter(lead, 'Stale', [], 'wrong-hash')).isError).toBe(true)
+  expect((await writeCharter(lead, 'Updated')).value).toMatchObject({ ownScopes: ['doc'] })
+  expect((await writeBrief(manager, 'Own appendix', ['doc/a'])).value).toMatchObject({
     ownScopes: ['doc/a'], scopeConflicts: ['Chief'], ownershipTransferState: 'pending_release',
   })
-  expect((await write(lead, 'Confirm')).value).toMatchObject({
+  expect((await writeCharter(lead, 'Confirm')).value).toMatchObject({
     ownScopes: ['doc'], subtreeScopeConflicts: [{ childSeat: 'Manager', scopes: ['doc'] }],
     ownershipTransferState: 'pending_release',
     directReportsLoad: [{ seat: 'Manager', status: 'idle', openDelegations: 0, unreadBufferedReports: 0 }],
   })
-  expect((await write(lead, 'Hand over', [])).value).toMatchObject({ ownScopes: [] })
-  expect((await write(lead, 'Hand over')).value).toMatchObject({ ownScopes: [] })
-  await write(lead, 'New integration', ['chapter'])
-  expect((await write(lead, '')).value).toMatchObject({ ownScopes: [] })
-  const saved = await write(lead, 'Own this', ['doc'])
-  const { briefId, hash, bindingRevision } = saved.value as { briefId: string; hash: string; bindingRevision: number }
-  expect(await service.saveScopedBrief({ runId: root.runId, ownerSeatId: 'chief', text: '', briefId,
-    expectedHash: hash, expectedBindingRevision: bindingRevision })).toMatchObject({ ok: true })
+  expect((await writeCharter(lead, 'Hand over', [])).value).toMatchObject({ ownScopes: [] })
+  expect((await writeCharter(lead, 'Hand over')).value).toMatchObject({ ownScopes: [] })
+  await writeCharter(lead, 'New integration', ['chapter'])
+  expect((await writeCharter(lead, '')).value).toMatchObject({ ownScopes: [] })
+  const saved = await writeCharter(lead, 'Own this', ['doc'])
+  const { hash } = saved.value as { hash: string }
+  expect(await service.saveTeamCharter({ runId: root.runId, text: '', expectedHash: hash })).toMatchObject({ ok: true })
   expect((await state()).ownScopes).toEqual([])
-  await write(lead, 'Restart test', ['new'])
+  await writeCharter(lead, 'Restart test', ['new'])
   await pluginFiber.dispose()
   await activateRoleTeam()
   expect((await state()).ownScopes).toEqual(['new'])

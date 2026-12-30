@@ -1,11 +1,11 @@
 {
   "name": "@descart/dsh-role-team",
-  "version": "0.7.0-dsh04.11",
-  "description": "DSH 0.4.0-rc.1 fork. Federated multi-root multi-agent team workbench with arbitrary-depth org trees, one-hop department encapsulation, Team Charter and Scoped Briefs, plain-text Markdown role library, layered scenario-triggered memory, and temporary seats for DeepSeek Harness.",
+  "version": "0.7.2",
+  "description": "DSH 0.4.x fork with role workspaces, self-study, avatars and encrypted remote chat. Federated multi-root multi-agent team workbench with arbitrary-depth org trees, one-hop department encapsulation, Team Charter and Scoped Briefs, plain-text Markdown role library, layered scenario-triggered memory, and temporary seats for DeepSeek Harness.",
   "type": "module",
   "engines": {
     "node": "^24.22.3 || >=26.13.1",
-    "dsh": "0.4.0-rc.1"
+    "dsh": ">=0.4.0-rc.1 <0.5.0-0 || ^0.4.1-0"
   },
   "exports": {
     ".": {
@@ -124,6 +124,7 @@
   "scripts": {
     "build": "tsdown && tsc -p tsconfig.types.json",
     "typecheck": "tsc --noEmit",
+    "check:host": "node scripts/check-dsh-host.mjs",
     "test": "vitest run",
     "prepack": "npm run build && npm run release:check",
     "release:check": "node scripts/check-release.mjs",
@@ -140,15 +141,15 @@
     "zod": "4.6.6"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.3.0",
-    "@deepseek-ai/dsh-fs-patch": "0.4.0-rc.1",
-    "@deepseek-ai/dsh-llm": "0.4.0-rc.1",
-    "@deepseek-ai/dsh-scope": "0.4.0-rc.1",
-    "@deepseek-ai/dsh-session": "0.4.0-rc.1",
-    "@deepseek-ai/dsh-session-store": "0.4.0-rc.1",
-    "@deepseek-ai/dsh-storage-domain": "0.4.0-rc.1",
-    "@deepseek-ai/dsh-typert-protocol": "0.4.0-rc.1",
-    "@deepseek-ai/schemastery": "~3.21.0"
+    "@deepseek-ai/cordis": "~4.3.0 || ~4.3.1-0",
+    "@deepseek-ai/dsh-fs-patch": ">=0.4.0-rc.1 <0.5.0-0 || ^0.4.1-0",
+    "@deepseek-ai/dsh-llm": ">=0.4.0-rc.1 <0.5.0-0 || ^0.4.1-0",
+    "@deepseek-ai/dsh-scope": ">=0.4.0-rc.1 <0.5.0-0 || ^0.4.1-0",
+    "@deepseek-ai/dsh-session": ">=0.4.0-rc.1 <0.5.0-0 || ^0.4.1-0",
+    "@deepseek-ai/dsh-session-store": ">=0.4.0-rc.1 <0.5.0-0 || ^0.4.1-0",
+    "@deepseek-ai/dsh-storage-domain": ">=0.4.0-rc.1 <0.5.0-0 || ^0.4.1-0",
+    "@deepseek-ai/dsh-typert-protocol": ">=0.4.0-rc.1 <0.5.0-0 || ^0.4.1-0",
+    "@deepseek-ai/schemastery": "~3.21.0 || ~3.21.1-0"
   },
   "devDependencies": {
     "@deepseek-ai/dsh": "0.4.0-rc.1",
