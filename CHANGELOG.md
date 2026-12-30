@@ -4,6 +4,12 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.3] - 2026-12-30
+
+- Open role conversations with the settings pane collapsed, including after switching, creating or reopening a role.
+- Add a bilingual role organizer with manual and alphabetical ordering, drag and drop, touch controls, collapsible groups and safe group removal.
+- Persist the order and group membership per role library, with conflict detection for concurrent edits. Keep profiles, training sessions and role IDs unchanged.
+
 ## [0.7.2] - 2026-12-30
 
 - Sync the scoped fork with upstream 0.7.1 and follow-up 52bbd82. Add model and reasoning presets, reading position preservation, charter and brief handover, background recovery, and sidebar synchronization.

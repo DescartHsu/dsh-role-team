@@ -360,8 +360,9 @@ export function StopTeamModal({
     </Modal>
   )
 }
-type MenuAction = 'deleteRole' | 'renameTeam' | 'assignModels' | 'copyTeamLineup' | 'forkTeam' | 'stopTeam' | 'unarchiveTeam' | 'deleteTeam' | 'archiveTeam' | 'edit' | 'deleteMemory'
+type MenuAction = 'organizeRoles' | 'deleteRole' | 'renameTeam' | 'assignModels' | 'copyTeamLineup' | 'forkTeam' | 'stopTeam' | 'unarchiveTeam' | 'deleteTeam' | 'archiveTeam' | 'edit' | 'deleteMemory'
 const actionIcons = {
+  organizeRoles: IconEditOutlineRegular,
   renameTeam: IconEditOutlineRegular,
   assignModels: ModelRoutingIcon,
   copyTeamLineup: IconCopyOutlineRegular,

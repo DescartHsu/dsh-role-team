@@ -32,7 +32,7 @@ import { prefillReviewDraft, reviewTeamSource } from '../src/client/roles/Review
 import { nextReviewMention, reviewMention } from '../src/shared/review-mention.js'
 import type { ReferenceInsert, TokenSpan } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { buildCoachPrompt, buildPromoteDebriefPrompt } from '../src/client/coach-roundtrip.js'
-import { openWorkspaceTeam, rememberNavigation, rememberRoleView } from '../src/client/navigation.js'
+import { openWorkspaceTeam, rememberNavigation } from '../src/client/navigation.js'
 import { DocumentEditor, Documents, EditorBuffers } from '../src/client/roles/DocumentEditor.js'
 import { TeamSetup } from '../src/client/team-setup/TeamSetup.js'
 import { formatCopyTeamTitle } from '../src/client/team-setup/copy-lineup.js'
@@ -761,6 +761,72 @@ it('uploads a role avatar from the profile and updates only the matching list it
   }
 })
 
+it('organizes roles, folds a group and restores custom order with new and missing roles', async () => {
+  let layout: import('../src/shared/role-layout.js').RoleLayout = { revision: 0, groups: [], ungrouped: [] }
+  const call = vi.fn(async (method: string, input: any) => {
+    if (method === 'getRoleLayout') return layout
+    if (method === 'saveRoleLayout') {
+      layout = { ...input, revision: input.revision + 1 }
+      return layout
+    }
+    if (method === 'readDocument' || method === 'getRoleAvatar') return null
+    return []
+  })
+  const h = harness(call)
+  const mount = (ids: string[]) => h.mount(<RoleLibrary roles={ids.map(id => ({ id, name: id, revision: 1 }))} changed={vi.fn()} />)
+  const rows = () => Array.from(document.querySelectorAll('.rt-rolelist .rt-list-row > button:first-child'), el => el.getAttribute('title'))
+  const edit = async () => {
+    fireEvent.click(screen.getByRole('button', { name: en.ui.organizeRoles }))
+    await screen.findByLabelText(en.ui.newRoleGroup)
+    return within(await screen.findByRole('dialog'))
+  }
+  const first = mount(['one', 'two', 'three'])
+  const form = await edit()
+  const move = form.getByText('one').closest('.rt-organizer-role')!
+  const onto = form.getByText('three').closest('.rt-organizer-role')!
+  const dataTransfer = { setData: vi.fn() }
+  fireEvent.dragStart(move, { dataTransfer })
+  fireEvent.dragOver(onto, { dataTransfer })
+  expect(onto.getAttribute('data-drop')).toBe('after')
+  fireEvent.drop(onto, { dataTransfer })
+  const order = () => Array.from(document.querySelectorAll('.rt-organizer-name'), el => el.textContent)
+  expect(order()).toEqual(['two', 'three', 'one'])
+  fireEvent.click(form.getByText(en.ui.sortRolesByName))
+  expect(order()).toEqual(['one', 'three', 'two'])
+  const add = (name: string) => {
+    fireEvent.change(form.getByLabelText(en.ui.newRoleGroup), { target: { value: name } })
+    fireEvent.click(form.getByText(en.ui.add))
+  }
+  add('Group A')
+  add('Group B')
+  fireEvent.click(form.getByLabelText(en.ui.roleMoveUp + ' · Group B'))
+  fireEvent.change(form.getByLabelText(en.ui.roleGroupName + ' 1'), { target: { value: 'group a' } })
+  expect(form.getByText(en.ui.duplicateRoleGroup)).toBeTruthy()
+  fireEvent.change(form.getByLabelText(en.ui.roleGroupName + ' 1'), { target: { value: 'Research' } })
+  for (const id of ['two', 'three']) {
+    const select = form.getByLabelText<HTMLSelectElement>(en.ui.roleGroup + ' · ' + id)
+    fireEvent.change(select, { target: { value: select.options[0].value } })
+  }
+  fireEvent.click(form.getByLabelText(en.ui.roleMoveUp + ' · three'))
+  fireEvent.click(form.getByText(en.ui.save))
+  await waitFor(() => expect(rows()).toEqual(['three', 'two', 'one']))
+  expect(layout.groups.map(g => g.name)).toEqual(['Research', 'Group A'])
+  fireEvent.click(screen.getByTitle('Research'))
+  expect(rows()).toEqual(['one'])
+  fireEvent.click(screen.getByTitle('Research'))
+  expect(rows()).toEqual(['three', 'two', 'one'])
+  first.unmount()
+  mount(['one', 'two', 'four'])
+  await screen.findByTitle('Research')
+  expect(rows()).toEqual(['two', 'one', 'four'])
+  const again = await edit()
+  fireEvent.click(again.getByLabelText(en.ui.removeRoleGroup + ' · Research'))
+  fireEvent.click(again.getByText(en.ui.save))
+  await waitFor(() => expect(rows()).toEqual(['one', 'four', 'two']))
+  expect(layout.ungrouped).toEqual(['one', 'four', 'two'])
+  expect(call.mock.calls.some(([method]) => method === 'deleteRole')).toBe(false)
+})
+
 it('creates and publishes the named role before opening its first independent conversation', async () => {
   const changed = vi.fn()
   const call = vi.fn(async (method: string) => {
@@ -777,7 +843,7 @@ it('creates and publishes the named role before opening its first independent co
   fireEvent.change(form.getByLabelText(en.ui.duty), { target: { value: 'Write stories' } })
   fireEvent.click(form.getByText(en.ui.create))
   await screen.findByText('stream:s')
-  expect(profileView()).toBe('splitView')
+  expect(profileView()).toBe('chatOnly')
   expect(screen.queryByRole('heading', { name: 'Author' })).toBeNull()
   expect(call).toHaveBeenCalledWith('createRole', {
     name: 'Author',
@@ -1091,6 +1157,7 @@ it('reads with native Markdown, edits inline, and returns to reading after cance
   })
   harness(call).mount(<RoleLibrary roles={[{ ...meta, revision: 3 }]} changed={changed} />)
   const btn = (name: string) => screen.getByRole('button', { name })
+  fireEvent.click(btn(en.ui.card))
   await screen.findByText('- Note')
   const fields = screen.getAllByRole('term')
   expect(fields.map(field => field.textContent)).toEqual([en.ui.name, en.ui.duty, en.ui.body])
@@ -1165,6 +1232,7 @@ it.each(['collapse', 'switch'] as const)('protects profile edits on %s and leave
   const click = (name: string) => fireEvent.click(button(name))
   const edit = async () => {
     await screen.findByRole('heading', { name: 'ALPHA' })
+    if (profileView() === 'chatOnly') click(en.ui.card)
     click(en.ui.edit)
     return screen.getByRole<HTMLTextAreaElement>('textbox', { name: en.ui.body })
   }
@@ -1257,6 +1325,7 @@ it('chains split-view scrolling and gives the full profile a single scroll surfa
     const file = { text: serializeMarkdown({ id: 'layout', name: 'Layout' }, 'Paragraph\n\n'.repeat(80)), hash: 'a'.repeat(64) }
     const call = vi.fn(async (method: string) => method === 'readDocument' ? file : [])
     harness(call).mount(<RoleLibrary roles={[{ id: 'layout', name: 'Layout', revision: 1 }]} changed={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: en.ui.card }))
     const box = await screen.findByRole('definition', { name: en.ui.body })
     expect(screen.getAllByRole('definition')[1].textContent).toBe('—')
     expect(getComputedStyle(box).overflow).toBe('auto')
@@ -1412,7 +1481,7 @@ it('reads fresh seat and task owner labels when returning from a role library re
   expect(board.getByRole('button', { name: 'Copy editor' })).toBeTruthy()
 })
 
-it('restores the last role, role view, page and team after leaving the panel', async () => {
+it('restores the last role, page and team but always opens the role in chat', async () => {
   const runs = ['North', 'South'].map((id) => ({
     runId: id,
     title: id,
@@ -1441,17 +1510,23 @@ it('restores the last role, role view, page and team after leaving the panel', a
   fireEvent.click(await screen.findByRole('button', { name: 'Editor' }))
   fireEvent.click(await screen.findByText('Trajectory:Editor-session'))
   expect(h.openView).toHaveBeenCalledWith('trajectory', { kind: 'tool-call', callId: 'Editor-session-nested' })
+  expect(profileView()).toBe('chatOnly')
+  fireEvent.click(screen.getByRole('button', { name: en.ui.card }))
   fireEvent.click(screen.getByRole('button', { name: en.ui.expandProfile }))
+  expect(profileView()).toBe('settingsOnly')
   fireEvent.click(screen.getByRole('button', { name: 'Writer' }))
+  expect(profileView()).toBe('chatOnly')
+  fireEvent.click(screen.getByRole('button', { name: en.ui.card }))
   expect(profileView()).toBe('splitView')
   fireEvent.click(screen.getByRole('button', { name: en.ui.collapseProfile }))
   fireEvent.click(screen.getByRole('button', { name: 'Editor' }))
-  expect(profileView()).toBe('settingsOnly')
+  expect(profileView()).toBe('chatOnly')
+  fireEvent.click(screen.getByRole('button', { name: en.ui.card }))
   panel.unmount()
   panel = h.mount(<App />)
-  await screen.findByRole('button', { name: en.ui.restoreSplit })
+  await screen.findByRole('button', { name: en.ui.card })
   expect(screen.getByRole('button', { name: 'Editor' }).getAttribute('aria-current')).toBe('page')
-  expect(profileView()).toBe('settingsOnly')
+  expect(profileView()).toBe('chatOnly')
   fireEvent.click(await screen.findByRole('button', { name: en.ui.teams }))
   await screen.findByText('Trajectory:South-session')
   panel.unmount()
@@ -1878,12 +1953,14 @@ it('resizes the role list and profile independently, clamps both and restores de
   const library = () => h.mount(<RoleLibrary roles={[{ id: 'resize-role', name: 'Resize', revision: 1 }]} changed={vi.fn()} />)
   const separator = (name: string) => screen.getByRole('separator', { name: 'Resize · ' + name })
   let view = library()
+  fireEvent.click(screen.getByRole('button', { name: en.ui.card }))
   dragDivider(separator(en.ui.rolesList), 500, 190, 960)
   dragDivider(separator(en.ui.card), -800, 620, 340)
   expect(widthPreference('.rt-rolelist')).toBe('340px')
   expect(widthPreference('.rt-split')).toBe('640px')
   view.unmount()
   view = library()
+  fireEvent.click(screen.getByRole('button', { name: en.ui.card }))
   expect(widthPreference('.rt-rolelist')).toBe('340px')
   expect(widthPreference('.rt-split')).toBe('640px')
   dragDivider(separator(en.ui.rolesList), -999, 340, 800)
@@ -4217,12 +4294,12 @@ it('exposes seat coaching across leader, archived, and deleted-role states and h
   view.unmount()
 })
 
-it('runs full seat coaching roundtrip with modal prompts, guards, temporary splitView, revision hint, and return cleanup', async () => {
+it('runs full seat coaching roundtrip with modal prompts, guards, collapsed profile, revision hint, and return cleanup', async () => {
   installTestStorage()
   rememberNavigation('page', 'teams')
   rememberNavigation('layout', 'focus')
   rememberNavigation('role', 'lead')
-  rememberRoleView('scout', 'settingsOnly')
+  localStorage.setItem('dsh.roleTeam.navigation.roleView.scout', 'settingsOnly')
 
   // Verify verbatim zh and en prompt templates across all 3 combinations.
   expect(buildCoachPrompt({
@@ -4378,7 +4455,8 @@ it('runs full seat coaching roundtrip with modal prompts, guards, temporary spli
     expect.stringContaining('@[Alpha](role-team-review:team-rt)'),
   )
   expect(vi.mocked(h.ui.sendTrainingMessage).mock.calls[0][1]).toContain('User note: Check config schema first')
-  expect(document.querySelector('.rt-split')?.getAttribute('data-view')).toBe('splitView')
+  expect(document.querySelector('.rt-split')?.getAttribute('data-view')).toBe('chatOnly')
+  fireEvent.click(screen.getByRole('button', { name: en.ui.card }))
   expect(localStorage.getItem('dsh.roleTeam.navigation.roleView.scout')).toBe('settingsOnly')
   expect(screen.queryByText(/Updated to v/)).toBeNull()
 

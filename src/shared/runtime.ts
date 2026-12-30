@@ -6,6 +6,7 @@ import { chatEdit, chatSend, chatStatus } from './role-chat.js'
 import { exchangeSettings, exchangeStatus, exchangeResult, exchangeQuestion } from './exchange.js'
 import { activityItem, activitySummary } from './activity.js'
 import { studyFocus, studySettings } from './study.js'
+import { roleLayout } from './role-layout.js'
 import {
   fileId, memoryMeta, memoryWriteFields, roleMeta, roleAvatar,
   teamBrief,
@@ -42,6 +43,8 @@ const updateInfo = z.strictObject({
 export type UpdateInfo = z.infer<typeof updateInfo>
 export const runtimeMethods = {
   ...federationMethods,
+  getRoleLayout: [z.strictObject({}), roleLayout],
+  saveRoleLayout: [roleLayout, roleLayout.nullable()],
   browseDirectories: [
     z.strictObject({ path: z.string().max(4096).optional() }),
     z.strictObject({

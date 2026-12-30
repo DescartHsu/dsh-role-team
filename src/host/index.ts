@@ -21,6 +21,7 @@ import { TeamRuntime } from './team-runtime/index.js'
 import { NativeTeam } from './team-runtime/native.js'
 import { reviewTeams } from './training/team-review.js'
 import { runtimeMethods, type Input } from '../shared/runtime.js'
+import { emptyRoleLayout, roleLayout, type RoleLayout } from '../shared/role-layout.js'
 import { defaultRoleDir, RoleStore } from './role-store/index.js'
 import { repository, teamDomain } from './storage/index.js'
 import {
@@ -661,6 +662,25 @@ export default class RoleTeamService extends TypertRemoteService implements Role
       }
     }
     return rows
+  }
+
+  // One layout per library. Role identities, published revisions and sessions stay untouched.
+  private withRoleLayout<T>(work: (layout: RoleLayout, save: () => Promise<void>) => Promise<T>) {
+    return withFederationFile(this.roles.root, '.role-layout.json', emptyRoleLayout, value => roleLayout.parse(value), work)
+  }
+
+  @Remote async getRoleLayout(_request: Input<'getRoleLayout'>) {
+    return this.withRoleLayout(async layout => layout)
+  }
+
+  @Remote async saveRoleLayout(request: Input<'saveRoleLayout'>) {
+    const next = roleLayout.parse(request)
+    return this.withRoleLayout(async (layout, save) => {
+      if (layout.revision !== next.revision) return null
+      Object.assign(layout, next, { revision: next.revision + 1 })
+      await save()
+      return layout
+    })
   }
 
   private presetsRoot() {

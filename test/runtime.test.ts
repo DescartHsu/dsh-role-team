@@ -661,6 +661,28 @@ it('opens remote chat from the packaged host without changing the active coachin
   expect((await service.remoteChatStatus({ roleId })).profile.address).toBe(initial.profile.address)
 })
 
+it('persists role group order under the library lock without rewriting profiles or conversations', async () => {
+  const original = await service.readDocument({ roleId })
+  const session = await service.openTraining({ roleId })
+  await exchangePeer('peer', 'Peer')
+  expect(await service.getRoleLayout({})).toEqual({ revision: 0, groups: [], ungrouped: [] })
+  const draft = { revision: 0, groups: [{ id: 'group-a', name: 'Writing', roles: ['peer', roleId] }], ungrouped: [] }
+  const updates = await Promise.all([service.saveRoleLayout(draft), service.saveRoleLayout(draft)])
+  expect(updates.filter(Boolean)).toEqual([{ ...draft, revision: 1 }])
+  expect(updates).toContain(null)
+  await expect(service.saveRoleLayout({ ...draft, revision: 1, ungrouped: ['peer'] })).rejects.toThrow()
+  await expect(service.saveRoleLayout({ ...draft, revision: 1,
+    groups: [...draft.groups, { id: 'group-b', name: ' writing ', roles: [] }] })).rejects.toThrow()
+  await ctx.fiber.dispose()
+  await boot()
+  expect(await service.getRoleLayout({})).toEqual({ ...draft, revision: 1 })
+  expect(await service.readDocument({ roleId })).toEqual(original)
+  expect((await service.openTraining({ roleId })).sessionId).toBe(session.sessionId)
+  expect(await service.saveRoleLayout({ revision: 1, groups: [], ungrouped: [roleId, 'peer'] }))
+    .toEqual({ revision: 2, groups: [], ungrouped: [roleId, 'peer'] })
+  expect(await service.readDocument({ roleId: 'peer' })).toBeTruthy()
+})
+
 it('keeps a role avatar across restart, separate from documents, peers and other revisions', async () => {
   const avatar = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACgAQAAAACjtFqAAAAAGUlEQVR4nO3BAQ0AAADCoPdP7ewBFAAAADcNIAABZ9loIwAAAABJRU5ErkJggg=='
   const ref = { roleId }

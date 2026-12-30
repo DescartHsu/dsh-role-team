@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 
 type Navigation = {
   mobileScreen: 'list' | 'team' | 'role'
@@ -8,7 +8,6 @@ type Navigation = {
   team: string | null
 }
 
-type RoleView = 'chatOnly' | 'splitView' | 'settingsOnly'
 const defaults: Navigation = { mobileScreen: 'list', page: 'teams', role: '', team: null, layout: 'columns' }
 const memory = new Map<string, string>()
 
@@ -91,26 +90,6 @@ export function useNavigation<K extends keyof Navigation>(key: K) {
     value,
     (next: NonNullable<Navigation[K]>) => {
       rememberNavigation(key, next)
-    },
-  ] as const
-}
-
-export function rememberRoleView(id: string, view: RoleView) {
-  remember('roleView.' + id, view)
-}
-
-// RoleDetail is keyed by id. Existing installations used one shared view preference.
-export function useRoleView(id: string, forceSplit = false) {
-  const [view, update] = useState<RoleView>(() => {
-    const saved = read('roleView.' + id) ?? read('roleView')
-    if (forceSplit && saved === 'settingsOnly') return 'splitView'
-    return saved === 'chatOnly' || saved === 'settingsOnly' ? saved : 'splitView'
-  })
-  return [
-    view,
-    (next: RoleView) => {
-      rememberRoleView(id, next)
-      update(next)
     },
   ] as const
 }

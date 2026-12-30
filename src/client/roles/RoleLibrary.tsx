@@ -1,10 +1,11 @@
 import { ActivityProvider, ActivityBadge } from './ActivityTimeline.js'
+import { useRoleDirectory } from './RoleOrganizer.js'
 import { AvatarEditor, RoleAvatar, saveRoleAvatar, useRoleAvatar } from './RoleAvatar.js'
 import { useMobileStack } from '../mobile.js'
 import { PaneDivider, paneStyle, usePaneWidths } from '../PaneDivider.js'
-import { rememberRoleView, useNavigation, useRoleView } from '../navigation.js'
+import { useNavigation } from '../navigation.js'
 import { duplicateRoleName, roleNameKey, type ModelChoice, type PermissionPresetId } from '../../shared/index.js'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { Fragment, useContext, useEffect, useRef, useState } from 'react'
 import type { Diagnostic } from '../../shared/index.js'
 import { Button, IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular, IconCloseOutlineRegular, IconPlusOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import { MoreMenu, Modal, Notice, useAction, useLoad, useUi, type Training } from '../ui.js'
@@ -47,6 +48,9 @@ export function RoleLibrary({
   const recoveredAvatar = useRoleAvatar(avatarFailure)
   useEffect(() => { if (recoveredAvatar) setAvatarFailure(undefined) }, [recoveredAvatar])
   const guard = useRef<ProfileGuard['current']>(null)
+  const directory = useRoleDirectory(roles)
+  const [folded, setFolded] = useState<string[]>([])
+  const grouped = directory.sections.length > 1
   const { listScreen, setScreen } = useMobileStack(mobile, 'role', !!id)
   useEffect(() => {
     if (mobile && !id && !listScreen) setScreen('list')
@@ -63,6 +67,14 @@ export function RoleLibrary({
         {(!mobile || listScreen) && <aside style={paneStyle(listSize.widths.list)} className="rt-rolelist rt-list" aria-label={t('rolesList')}>
           <header>
             <h3>{t('rolesList')}</h3>
+            <button className="rt-organize-trigger" title={t('organizeRoles')} aria-label={t('organizeRoles')}
+              onClick={() => directory.open('')}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"
+                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2 4h7M2 8h5M2 12h4M12 3v10m-2.5-2.5L12 13l2.5-2.5" />
+              </svg>
+              {mobile && t('organizeRoles')}
+            </button>
             <button
               className="rt-icon"
               aria-label={t('newRole')}
@@ -72,32 +84,45 @@ export function RoleLibrary({
               <IconPlusOutlineRegular size={16} />{mobile && t('newRole')}
             </button>
           </header>
-          {roles.map((r) => (
-            <div key={r.id} className="rt-list-row">
-              <button
-                title={r.name}
-                aria-current={id === r.id ? 'page' : undefined}
-                onClick={() => {
-                  if (id === r.id && mobile) setScreen('role')
-                  if (id !== r.id)
-                    leaveProfile(guard, {
-                      kind: 'switch',
-                      proceed: () => {
-                        onClearReturn?.()
-                        setRole(r.id)
-                        if (mobile) setScreen('role')
-                      },
-                    })
-                }}
-              >
-                <RoleAvatar roleId={r.id} name={r.name} />
-                <ActivityLabel title={r.name} ids={r.trainingSessionIds ?? []} />
-                <ActivityBadge roleId={r.id} />
-                {mobile && <IconChevronRightOutlineRegular size={16} />}
+          {directory.sections.map(section => <Fragment key={section.id}>
+            {grouped && (section.id || section.roles.length > 0) && (
+              <button className="rt-role-group" aria-expanded={!folded.includes(section.id)}
+                title={section.name} onClick={() => setFolded(previous => previous.includes(section.id)
+                  ? previous.filter(key => key !== section.id) : [...previous, section.id])}>
+                <IconChevronRightOutlineRegular size={13} />
+                <span>{section.name}</span><small>{section.roles.length}</small>
               </button>
-              <MoreMenu name={r.name} actions={{ deleteRole: () => setDeleting(r) }} />
-            </div>
-          ))}
+            )}
+            {(!grouped || !folded.includes(section.id)) && section.roles.map(roleId => {
+              const r = directory.byId.get(roleId)!
+              return (
+                <div key={r.id} className="rt-list-row">
+                  <button
+                    title={r.name}
+                    aria-current={id === r.id ? 'page' : undefined}
+                    onClick={() => {
+                      if (id === r.id && mobile) setScreen('role')
+                      if (id !== r.id)
+                        leaveProfile(guard, {
+                          kind: 'switch',
+                          proceed: () => {
+                            onClearReturn?.()
+                            setRole(r.id)
+                            if (mobile) setScreen('role')
+                          },
+                        })
+                    }}
+                  >
+                    <RoleAvatar roleId={r.id} name={r.name} />
+                    <ActivityLabel title={r.name} ids={r.trainingSessionIds ?? []} />
+                    <ActivityBadge roleId={r.id} />
+                    {mobile && <IconChevronRightOutlineRegular size={16} />}
+                  </button>
+                  <MoreMenu name={r.name} actions={{ organizeRoles: () => directory.open(r.id), deleteRole: () => setDeleting(r) }} />
+                </div>
+              )
+            })}
+          </Fragment>)}
           {listScreen && !roles.length && <p>{t('emptyRoleHint')}</p>}
         </aside>}
         {!mobile && <PaneDivider label={t('rolesList')} kind="list" pane="list" resize={listSize.resize} />}
@@ -121,6 +146,7 @@ export function RoleLibrary({
           </div>
         ))}
       </div>
+      {directory.editor}
       {deleting && (
         <DeleteRole
           role={deleting}
@@ -160,7 +186,6 @@ export function RoleLibrary({
               try { await saveRoleAvatar(call, id, defaults.avatar) }
               catch { setAvatarFailure(id) }
             }
-            rememberRoleView(id, 'splitView')
             setCreated({ id, name, revision: result.status.publishedRevision, empty: true })
             onClearReturn?.()
             setRole(id)
@@ -197,7 +222,8 @@ function RoleDetail({
 }) {
   const { t, call } = useUi()
   const sessions = useContext(SessionCache)
-  const [desktopView, setView] = useRoleView(id, Boolean(coachReturn))
+  // RoleDetail is keyed by role. Reopening always starts in the conversation.
+  const [desktopView, setView] = useState<'chatOnly' | 'splitView' | 'settingsOnly'>('chatOnly')
   const [profile, setProfile] = useState(false)
   const view = mobile ? (profile ? 'settingsOnly' : 'chatOnly') : desktopView
   const profileSize = usePaneWidths('roles.settings')
