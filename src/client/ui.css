@@ -539,12 +539,13 @@ body.rt-resizing, body.rt-resizing * {
 .rt-organizer [data-drop='after'] { box-shadow: inset 0 -2px 0 var(--dsw-alias-state-business-primary); }
 .rt-organizer-role select { width: 34%; min-width: 0; text-overflow: ellipsis; }
 .rt-sort-buttons { gap: 1px; flex: none; }
-.rt-sort-buttons button { width: 28px; height: 30px; padding: 0; }
+.rt-modal-content .rt-organizer .rt-sort-buttons button { width: 28px; height: 30px; padding: 0; }
+.rt-sort-buttons button svg { flex: none; }
 .rt-sort-buttons button:first-child svg { transform: rotate(180deg); }
 .rt-organizer footer > button:last-child {
   background: var(--dsw-alias-button-primary-fill); color: var(--dsw-alias-label-primary-foreground);
 }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 768px) {
   .rt-sort-buttons button, .rt-organizer-section > header button { min-width: 36px; min-height: 40px; }
   .rt-role-group, .rt-organize-trigger { min-height: 40px; }
 }
