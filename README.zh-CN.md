@@ -17,7 +17,7 @@
   <p>
     <a href="https://www.npmjs.com/package/@descart/dsh-role-team"><img src="https://img.shields.io/npm/v/@descart/dsh-role-team?style=flat-square&amp;color=4b6fff&amp;label=npm" alt="npm 版本" /></a>
     <img src="https://img.shields.io/badge/DSH-0.4.x-4D6BFE?style=flat-square" alt="DeepSeek Harness 兼容版本" />
-    <img src="https://img.shields.io/badge/tests-1%2C371%20passing-10b981?style=flat-square" alt="1,371 项自动化测试通过" />
+    <img src="https://img.shields.io/badge/tests-1%2C375%20passing-10b981?style=flat-square" alt="1,375 项自动化测试通过" />
     <a href="https://github.com/DescartHsu/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/DescartHsu/dsh-role-team?style=flat-square" alt="GitHub Stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangjiaxinGZS/dsh-role-team?style=flat-square&amp;label=%E8%AE%B8%E5%8F%AF" alt="MIT 许可证" /></a>
     <!-- awesome-dsh-plugin PR 合并后取消注释：
@@ -36,7 +36,7 @@
 ![dsh-role-team 多栏联邦团队工作台：同屏并行推进多层组织、实时成员结构与四标签团队面板](docs/assets/zh/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.7.3
+dsh plugin --profile desktop add @descart/dsh-role-team@0.7.4
 ```
 
 > 中国大陆加速镜像、Web / Desktop 分端安装、本地源码隔离试跑及 `0.6.x` 一键迁移，见文末 [快速开始与升级迁移](#快速开始与升级迁移)。
@@ -229,7 +229,7 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 
 ## 双判实测与诚实适用边界
 
-全部数据均产自隔离真实 DeepSeek Harness 宿主、外部确定性评测器与独立复核（零挑样本）。本版本共运行 48 个测试文件，**1,371 项通过，3 项跳过**。完整原始账本、失败样本与复现脚本见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
+全部数据均产自隔离真实 DeepSeek Harness 宿主、外部确定性评测器与独立复核（零挑样本）。本版本共运行 48 个测试文件，**1,375 项通过，3 项跳过**。完整原始账本、失败样本与复现脚本见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
 
 <p align="center">
   <img src="docs/articles/assets/fig9-layers-contrast.png" alt="单人 vs 2 层 vs 3 层 vs 4 层在 Jinja 851 与 Cookiecutter 367 上的实测对比" width="88%" />
@@ -295,14 +295,16 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.3.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.4.tgz
 ```
 
 新建角色时或在「角色设定 → 默认配置」中设置「培养工作目录」，选择角色库以外的已有文件夹。插件从下一次提问开始使用该目录，支持从旧版自动沙箱切换。旧版中已指定其他目录的会话请点「新对话」。插件会向模型提供部分文件名及相关文本摘录，PDF 和 Office 文档需由模型调用可用工具查阅。清空设置后，每次新建对话会分配独立目录。
 
 ### 角色排序与分组
 
-打开角色时默认显示对话。点右上角「角色设定」可展开档案与默认配置。点列表加号旁的「整理角色」或角色的「…」菜单，可新建和重命名分组、调整组序、拖动角色换组或排序。也可用下拉框、上下箭头或「按名称排序」。点「保存」后，所有连接同一角色库的窗口会使用该分组和顺序。删除分组会把成员移到「未分组」，保留档案和会话。
+打开角色时默认显示对话。点右上角「角色设定」可展开档案与默认配置。在列表中长按角色约 0.4 秒，拖到另一角色的位置排序，或拖到分组标题换组。折叠的分组也可接收角色。拖到「未分组」即可移出当前分组。松开自动保存，按 Esc 或在列表外松开可取消。
+
+点列表加号旁的「整理角色」或角色的「…」菜单，可新建和重命名分组、调整组序、拖动角色换组或排序。也可用下拉框、上下箭头或「按名称排序」。点「保存」后，所有连接同一角色库的窗口会使用该分组和顺序。删除分组会把成员移到「未分组」，保留档案和会话。
 
 ### DSH 兼容性
 
@@ -311,7 +313,7 @@ dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.3.tgz
 已验证 DSH `0.4.0-rc.1`、`0.4.0-rc.2` 和 `0.4.1-alpha.1`。允许后续 0.4.x 版本通过宿主版本检查，具体接口仍需复测。升级时请在实际运行 DSH 的机器上更新相同配置并重启，无需删除角色库。开发者可以用下面的命令对其他版本的 DSH 做一次独立安装和启动检查。第二个参数为待测 DSH 的 CLI 脚本路径，省略时使用开发依赖。测试需要 pnpm，使用临时角色和本机 MQTT 服务，不调用模型。
 
 ```sh
-npm run check:host -- ./descart-dsh-role-team-0.7.3.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
+npm run check:host -- ./descart-dsh-role-team-0.7.4.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
 ```
 
 ### 培养会话动态（0.7.0-dsh04.8）
@@ -326,7 +328,9 @@ npm run check:host -- ./descart-dsh-role-team-0.7.3.tgz ./node_modules/@deepseek
 
 新建角色时可以选头像。已有角色进入「角色库与培养」→ 选择角色 →「角色设定」→「档案」，即可上传、更换或移除头像。更改立即保存，不需要新建对话。支持 8 MB 以内的 PNG、JPG 和 WebP，图片会在本机居中裁剪成 160 × 160 的正方形缩略图。
 
-角色列表、培养对话、团队成员和角色交流记录按角色 ID 显示头像。未设置时用名称首字代替。缩略图保存在当前 DSH 配置的插件存储中，不写入角色档案、历史快照或模型提示。单独复制角色目录不会带走头像，删除角色时会清除头像。
+角色列表、培养对话、团队成员和角色交流记录按角色 ID 显示头像。未设置时，角色列表用名称首字代替。缩略图保存在当前 DSH 配置的插件存储中，不写入角色档案、历史快照或模型提示。单独复制角色目录不会带走头像，删除角色时会清除头像。
+
+开启壁纸引擎的聊天头像后，角色回复会在原来的助手头像位置显示角色头像，大小、圆角和重复显示间隔沿用壁纸引擎的设置。移除角色头像后，恢复壁纸引擎的默认助手头像或模型专属头像。你的头像和普通 DSH 对话不受影响。
 
 ### 独立角色交流（0.7.0-dsh04.6）
 

@@ -505,6 +505,20 @@ body.rt-resizing, body.rt-resizing * {
 }
 .rt-rolelist > header { gap: 3px; }
 .rt-rolelist > header h3 { margin-inline-end: auto; }
+.rt-rolelist [data-rt-role] { user-select: none; -webkit-touch-callout: none; }
+.rt-rolelist [data-rt-role] img { -webkit-user-drag: none; }
+.rt-rolelist[data-dragging], .rt-rolelist[data-dragging] button { cursor: grabbing; user-select: none; }
+.rt-rolelist [data-drag] { opacity: .5; }
+.rt-rolelist [data-drop] { --rt-mark: var(--dsw-alias-state-business-primary, currentColor); }
+.rt-rolelist [data-drop='group'] { outline: 2px solid var(--rt-mark); outline-offset: -2px; }
+.rt-rolelist [data-drop='before'] { box-shadow: inset 0 2px var(--rt-mark); }
+.rt-rolelist [data-drop='after'] { box-shadow: inset 0 -2px var(--rt-mark); }
+.rt-role-drag {
+  position: fixed; top: 0; left: 0; z-index: 10; pointer-events: none; user-select: none;
+  max-width: min(16em, 65vw); padding: 5px 10px; border-radius: 8px;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  color: var(--dsw-alias-button-primary-foreground); background: var(--dsw-alias-button-primary-fill);
+}
 .rt-organize-trigger, .rt-role-group, .rt-sort-buttons, .rt-sort-buttons button {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
 }
@@ -572,11 +586,22 @@ body.rt-resizing, body.rt-resizing * {
 .rt-avatar-editor small { display: block; margin-block-start: 4px; overflow-wrap: anywhere; }
 .rt-avatar-editor button + button { margin-inline-start: 4px; }
 .rt-avatar-editor input[hidden] { display: none; }
-/* Only native assistant responses in the selected role's own session. */
-.rt-transcript[data-role-avatar] [data-chat-flow-kind="assistant-step"][data-chat-group-part="response"]:not(:empty) {
+/* Wallpaper Engine owns the grid, size, shape and visibility of its avatar.
+   Reuse its assistant cell without changing the configured image or user rows. */
+.rt-transcript[data-role-avatar] [data-we-avatar-row="ai"] > [data-we-avatar-node="ai"] {
+  background-image: var(--rt-portrait);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+.rt-transcript[data-role-avatar] [data-we-avatar-row="ai"] > [data-we-avatar-node="ai"] > :is(.we-avatar__img, .we-avatar__glyph) {
+  display: none;
+}
+/* Keep the standalone portrait only on replies without an engine avatar. */
+.rt-transcript[data-role-avatar] [data-chat-flow-kind="assistant-step"][data-chat-group-part="response"]:not(:empty):not([data-we-avatar-row="ai"]) {
   position: relative; padding-inline-start: 40px; min-height: 32px;
 }
-.rt-transcript[data-role-avatar] [data-chat-flow-kind="assistant-step"][data-chat-group-part="response"]:not(:empty)::before {
+.rt-transcript[data-role-avatar] [data-chat-flow-kind="assistant-step"][data-chat-group-part="response"]:not(:empty):not([data-we-avatar-row="ai"])::before {
   content: ''; position: absolute; inset-inline-start: 0; top: 0;
   width: 32px; height: 32px; border-radius: 50%; background: var(--rt-portrait) center / cover no-repeat;
   pointer-events: none;
@@ -1048,6 +1073,8 @@ body.rt-resizing, body.rt-resizing * {
     border-bottom: 1px solid var(--dsw-alias-border-l4);
   }
   .rt-rolelist .rt-list-row { max-width: 16em; }
+  .rt-app:not([data-mobile]) .rt-rolelist [data-drop='before'] { box-shadow: inset 2px 0 var(--rt-mark); }
+  .rt-app:not([data-mobile]) .rt-rolelist [data-drop='after'] { box-shadow: inset -2px 0 var(--rt-mark); }
   .rt-rolelist .rt-role-group { width: auto; max-width: 14em; margin-top: 0; }
   .rt-rolelist > header,
   .rt-rolelist .rt-list-row {

@@ -17,7 +17,7 @@
   <p>
     <a href="https://www.npmjs.com/package/@descart/dsh-role-team"><img src="https://img.shields.io/npm/v/@descart/dsh-role-team?style=flat-square&amp;color=4b6fff" alt="npm version" /></a>
     <img src="https://img.shields.io/badge/DSH-0.4.x-4D6BFE?style=flat-square" alt="DeepSeek Harness compatibility" />
-    <img src="https://img.shields.io/badge/tests-1%2C371%20passing-10b981?style=flat-square" alt="1,371 passing unit tests" />
+    <img src="https://img.shields.io/badge/tests-1%2C375%20passing-10b981?style=flat-square" alt="1,375 passing unit tests" />
     <a href="https://github.com/DescartHsu/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/DescartHsu/dsh-role-team?style=flat-square" alt="GitHub stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangjiaxinGZS/dsh-role-team?style=flat-square" alt="MIT License" /></a>
     <!-- Uncomment after awesome-dsh-plugin PR is merged:
@@ -40,7 +40,7 @@ This fork tracks [upstream 0.7.1 and its follow-up fix](https://github.com/Zhang
 ![dsh-role-team multi-column federated workbench with live org tree and team panels](docs/assets/en/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.7.3
+dsh plugin --profile desktop add @descart/dsh-role-team@0.7.4
 ```
 
 > Web/Desktop profile flags, Mainland China mirror, isolated local build, and lossless `0.6.x` migration are in [Quick Start & Upgrade](#quick-start--upgrade).
@@ -218,7 +218,7 @@ Each of the 7 mechanisms below was engineered from real failure modes surfaced d
 
 ## Benchmarks & Honest Scope
 
-All numbers below come from isolated-host runs with deterministic external graders and independent re-judging (`0` cherry-picking), backed by **1,371** passing automated tests with **3** skipped (48 test files). Raw ledgers, failure breakdowns, and reproduction scripts live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+All numbers below come from isolated-host runs with deterministic external graders and independent re-judging (`0` cherry-picking), backed by **1,375** passing automated tests with **3** skipped (48 test files). Raw ledgers, failure breakdowns, and reproduction scripts live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
 ### A. Multi-Layer Topology Scaling
 
@@ -280,14 +280,16 @@ There is no universal topology (forcing 3 layers onto 12 independent tasks slowe
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.3.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.7.4.tgz
 ```
 
 Set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. The plugin applies the folder on your next question, including chats in legacy automatic sandboxes. Start a new chat if a legacy conversation already has a different custom directory. The model receives a partial file listing and relevant text excerpts. PDF and Office documents require available document tools. Clear the field to give each new session its own folder.
 
 ### Organizing roles
 
-Roles open in chat. Use the top-right profile button to show settings. Choose **Organize roles** beside the plus button or from the role menu to create, rename and reorder groups. Drag roles, use the group menu and arrows, or sort each group by name. Save to share the layout across windows using this library. Removing a group moves its members to Ungrouped and preserves their profiles and chats.
+Roles open in chat. Use the top-right profile button to show settings. Press and hold a role in the list for 0.4 seconds, then drag it onto another role to reorder or onto a group heading to move it. Even collapsed groups accept drops. Drop on **Ungrouped** to remove a role from its group. Releasing saves the change automatically. Press Escape or release outside the list to cancel.
+
+Choose **Organize roles** beside the plus button or from the role menu to create, rename and reorder groups. Drag roles, use the group menu and arrows, or sort each group by name. Save to share the layout across windows using this library. Removing a group moves its members to Ungrouped and preserves their profiles and chats.
 
 ### DSH compatibility
 
@@ -296,7 +298,7 @@ Use model assignment in the team workbench to route members to different models 
 Verified with DSH `0.4.0-rc.1`, `0.4.0-rc.2` and `0.4.1-alpha.1`. The host accepts later 0.4.x builds within the range. Recheck API compatibility on new releases. Update the active profile on the host and restart DSH. Keep the role library in place. To test another DSH release, pass its CLI entry point as the optional second argument below. The check needs pnpm and uses a temporary profile, synthetic roles and a loopback MQTT broker with no model calls.
 
 ```sh
-npm run check:host -- ./descart-dsh-role-team-0.7.3.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
+npm run check:host -- ./descart-dsh-role-team-0.7.4.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
 ```
 
 ### Coaching activity (0.7.0-dsh04.8)
@@ -309,7 +311,9 @@ Filter the chat by All, My chat, Study, Discussions or Corrections. Cards appear
 
 ### Role avatars (0.7.0-dsh04.7)
 
-Choose a picture when creating a role or open an existing role’s profile to upload, replace or remove it. Changes apply immediately in the role library, training conversations, team seats and role exchanges. Roles without a picture use their first initial. PNG, JPEG and WebP files up to 8 MB are center-cropped locally into 160 × 160 thumbnails.
+Choose a picture when creating a role or open an existing role’s profile to upload, replace or remove it. Changes apply immediately in the role library, training conversations, team seats and role exchanges. Roles without a picture use their first initial in the role list. PNG, JPEG and WebP files up to 8 MB are center-cropped locally into 160 × 160 thumbnails.
+
+With Wallpaper Engine chat avatars enabled, role replies use the role picture in the assistant avatar slot. The size, corner radius and repeat interval follow Wallpaper Engine. Clear the role picture to restore the default or model-specific assistant avatar. Your own avatar and ordinary DSH chats stay unchanged.
 
 Thumbnails are keyed by role ID in the current DSH profile’s plugin storage. They stay out of role documents, snapshots and model prompts. Copying the role directory alone does not transfer avatars. Deleting a role removes its thumbnail.
 

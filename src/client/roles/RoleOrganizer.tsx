@@ -17,9 +17,24 @@ export function roleSections(layout: RoleLayout, ids: Iterable<string>, ungroupe
   return [...sections, { id: '', name: ungrouped, roles: [...rest, ...remaining] }]
 }
 
+// Use the original target slot so dragging down to the last row reaches the end.
+function reposition(sections: RoleGroup[], id: string, destination: string, targetId?: string) {
+  const target = sections.find(group => group.id === destination)
+  if (!target || id === targetId || !sections.some(group => group.roles.includes(id))) return sections
+  const slot = targetId ? target.roles.indexOf(targetId) : target.roles.length
+  if (slot < 0 || (!targetId && target.roles.at(-1) === id)) return sections
+  return sections.map(group => {
+    const roles = group.roles.filter(other => other !== id)
+    if (group === target) roles.splice(slot, 0, id)
+    return { ...group, roles }
+  })
+}
+
 export function useRoleDirectory(roles: LibraryRole[]) {
   const { call, t } = useUi()
   const remote = useLoad('role-layout', () => call('getRoleLayout', {}), 10000)
+  const action = useAction()
+  const [conflict, setConflict] = useState(false)
   const [saved, setSaved] = useState<RoleLayout>()
   const [target, open] = useState<string | null>(null)
   const current = remote.data?.groups ? remote.data : emptyRoleLayout()
@@ -28,14 +43,30 @@ export function useRoleDirectory(roles: LibraryRole[]) {
   const sections = roleSections(layout, byId.keys(), t('roleUngrouped'))
   const close = () => open(null)
   return {
-    sections, byId, open,
+    sections, byId, open, busy: action.busy,
+    error: conflict ? t('roleLayoutChanged') : action.error,
+    move: !remote.data?.groups || action.busy || target !== null ? undefined :
+      (id: string, destination: string, targetId?: string) => {
+        const moved = reposition(sections, id, destination, targetId)
+        if (moved === sections) return
+        setConflict(false)
+        void action.run(async () => {
+          const next = await call('saveRoleLayout', {
+            revision: layout.revision, groups: moved.slice(0, -1), ungrouped: moved.at(-1)!.roles,
+          })
+          if (next) setSaved(next)
+          else { setConflict(true); remote.refresh() }
+        })
+      },
     editor: target === null ? null : !remote.data
       ? <Modal title={t('organizeRoles')} close={close}>
           <Notice>{remote.error || t('loading')}</Notice>
           {remote.error && <button onClick={remote.refresh}>{t('retry')}</button>}
         </Modal>
       : <RoleOrganizer initial={sections} revision={layout.revision} byId={byId} target={target}
-          close={close} reload={remote.refresh} saved={next => { setSaved(next); close() }} />,
+          close={close} reload={remote.refresh} saved={next => {
+            setSaved(next); setConflict(false); action.clear(); close()
+          }} />,
   }
 }
 
@@ -83,13 +114,7 @@ function RoleOrganizer({ initial, revision, byId, target, close, saved, reload }
     setSections(sections.map(group => group.id === id ? { ...group, ...patch } : group))
   }
   function moveRole(id: string, destination: string, targetId?: string) {
-    if (id === targetId) return
-    setSections(sections.map(group => {
-      const roles = group.roles.filter(other => other !== id)
-      // Use the original slot so dragging down onto the last row reaches the end.
-      if (group.id === destination) roles.splice(targetId ? group.roles.indexOf(targetId) : roles.length, 0, id)
-      return { ...group, roles }
-    }))
+    setSections(reposition(sections, id, destination, targetId))
   }
   function dropZone(group: RoleGroup, targetId?: string) {
     const key = group.id + '/' + (targetId ?? '')

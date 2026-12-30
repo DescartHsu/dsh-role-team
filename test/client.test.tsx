@@ -724,6 +724,54 @@ it('previews a new role avatar locally and keeps the created role if the upload 
   } finally { restore() }
 })
 
+it('reuses Wallpaper Engine assistant cells and restores the original portrait when the role image is cleared', () => {
+  const style = document.createElement('style')
+  const engine = document.createElement('style')
+  // jsdom does not resolve CSS custom properties.
+  style.textContent = readFileSync('src/client/ui.css', 'utf8')
+    .replaceAll('var(--rt-portrait)', 'url("role.png")')
+  engine.textContent =
+    '.we-avatar__img { display: block } .we-avatar__glyph { display: flex } .we-avatar--cont { visibility: hidden }'
+  document.head.append(engine, style)
+  try {
+    const { container } = render(<div className="rt-transcript" data-role-avatar>
+      <div data-chat-flow-kind="assistant-step" data-chat-group-part="response" data-we-avatar-row="ai">
+        <div className="we-avatar" data-we-avatar-node="ai"><img className="we-avatar__img" src="model.png" alt="" /></div>
+        <span>Answer</span>
+      </div>
+      <div data-chat-flow-kind="assistant-step" data-chat-group-part="response" data-we-avatar-row="ai" data-we-avatar-cont>
+        <div className="we-avatar we-avatar--cont" data-we-avatar-node="ai"><span className="we-avatar__glyph" /></div>
+      </div>
+      <div data-chat-flow-kind="user" data-we-avatar-row="user">
+        <div className="we-avatar" data-we-avatar-node="user"><img className="we-avatar__img" src="user.png" alt="" /></div>
+      </div>
+      <div data-chat-flow-kind="assistant-step" data-chat-group-part="response">Standalone</div>
+    </div>)
+    const transcript = container.firstElementChild!
+    const [reply, continued, user, standalone] = Array.from(transcript.children)
+    const avatar = reply.firstElementChild!
+    const image = avatar.firstElementChild!
+    expect(getComputedStyle(avatar).backgroundImage).toContain('role.png')
+    expect(getComputedStyle(image).display).toBe('none')
+    expect(getComputedStyle(continued.firstElementChild!).visibility).toBe('hidden')
+    expect(getComputedStyle(continued.querySelector('.we-avatar__glyph')!).display).toBe('none')
+    expect(getComputedStyle(user.firstElementChild!).backgroundImage).not.toContain('role.png')
+    expect(getComputedStyle(user.querySelector('img')!).display).toBe('block')
+    expect(getComputedStyle(reply).paddingInlineStart).not.toBe('40px')
+    expect(getComputedStyle(continued).paddingInlineStart).not.toBe('40px')
+    expect(getComputedStyle(standalone).paddingInlineStart).toBe('40px')
+    transcript.removeAttribute('data-role-avatar')
+    expect(getComputedStyle(avatar).backgroundImage).not.toContain('role.png')
+    expect(getComputedStyle(image).display).toBe('block')
+    expect(image.getAttribute('src')).toBe('model.png')
+    expect(getComputedStyle(continued.querySelector('.we-avatar__glyph')!).display).toBe('flex')
+    expect(getComputedStyle(standalone).paddingInlineStart).not.toBe('40px')
+  } finally {
+    engine.remove()
+    style.remove()
+  }
+})
+
 it('uploads a role avatar from the profile and updates only the matching list item and conversation', async () => {
   const late = Promise.withResolvers<string>()
   const call = vi.fn(async (method: string, input: { roleId: string }) => {
@@ -759,6 +807,96 @@ it('uploads a role avatar from the profile and updates only the matching list it
   } finally {
     restore()
   }
+})
+
+async function roleDragFixture(conflict = false) {
+  let layout = {
+    revision: 4,
+    groups: [{ id: 'a', name: 'Group A', roles: ['one', 'two', 'three'] }, { id: 'b', name: 'Group B', roles: ['four'] }],
+    ungrouped: [] as string[],
+  }
+  const save = vi.fn((input: typeof layout) => {
+    if (conflict) return null
+    return layout = { ...input, revision: input.revision + 1 }
+  })
+  const h = harness(vi.fn(async (method: string, input: typeof layout) => {
+    if (method === 'getRoleLayout') return layout
+    if (method === 'saveRoleLayout') return save(input)
+    if (method === 'readDocument' || method === 'getRoleAvatar') return null
+    return []
+  }))
+  const roles = ['one', 'two', 'three', 'four'].map(id => ({ id, name: id, revision: 1 }))
+  const { container } = h.mount(<RoleLibrary roles={roles} changed={vi.fn()} />)
+  await screen.findByTitle('Group A')
+  const list = container.querySelector('.rt-rolelist')!
+  const role = (name: string) => list.querySelector<HTMLElement>('[data-rt-role="' + name + '"]')!
+  let hit: Element | null = null
+  const pointer = (type: string, node: Element, x = 20) =>
+    fireEvent(node, new MouseEvent(type, { bubbles: true, clientX: x, clientY: 20, button: 0 }))
+  async function press(name: string, destination: () => Element, cancel?: 'swipe' | 'escape' | 'outside') {
+    const source = role(name)
+    const original = Object.getOwnPropertyDescriptor(document, 'elementFromPoint')
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => hit })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      hit = source
+      pointer('pointerdown', source)
+      fireEvent.blur(list.querySelector('.rt-role-group')!)
+      if (cancel === 'swipe') pointer('pointermove', source, 50)
+      act(() => { vi.advanceTimersByTime(410) })
+      expect(list.hasAttribute('data-dragging')).toBe(cancel !== 'swipe')
+      hit = cancel === 'outside' ? document.body : destination()
+      pointer('pointermove', hit, 50)
+      if (cancel === 'escape') fireEvent.keyDown(window, { key: 'Escape' })
+      await act(async () => { pointer('pointerup', source, 50) })
+      if (!cancel) fireEvent.click(source, { detail: 1 })
+      expect(list.hasAttribute('data-dragging')).toBe(false)
+      expect(list.querySelector('[data-drop]')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+      if (original) Object.defineProperty(document, 'elementFromPoint', original)
+      else Reflect.deleteProperty(document, 'elementFromPoint')
+    }
+  }
+  return { role, save, press, order: () => Array.from(list.querySelectorAll('[data-rt-role]'), e => e.getAttribute('title')) }
+}
+
+it('saves a long-press reorder and moves into folded, empty and ungrouped sections without switching chats', async () => {
+  const { role, save, press, order } = await roleDragFixture()
+  await press('two', () => role('three'))
+  expect(order()).toEqual(['one', 'three', 'two', 'four'])
+  expect(role('one').getAttribute('aria-current')).toBe('page')
+  fireEvent.click(screen.getByTitle('Group B'))
+  await press('two', () => screen.getByTitle('Group B'))
+  expect(order()).toEqual(['one', 'three'])
+  fireEvent.click(screen.getByTitle('Group B'))
+  expect(order()).toEqual(['one', 'three', 'four', 'two'])
+  await press('two', () => screen.getByTitle(en.ui.roleUngrouped))
+  await press('four', () => role('one'))
+  await press('two', () => screen.getByTitle('Group B'))
+  expect(save.mock.calls.at(-1)?.[0]).toEqual({
+    revision: 8, groups: [
+      { id: 'a', name: 'Group A', roles: ['four', 'one', 'three'] },
+      { id: 'b', name: 'Group B', roles: ['two'] },
+    ], ungrouped: [],
+  })
+})
+
+it('ignores swipes, cancelled holds and invalid drops and preserves short clicks', async () => {
+  const { role, save, press } = await roleDragFixture()
+  for (const reason of ['swipe', 'escape', 'outside'] as const) await press('one', () => role('two'), reason)
+  await press('one', () => role('one'))
+  expect(save).not.toHaveBeenCalled()
+  fireEvent.click(role('two'))
+  expect(role('two').getAttribute('aria-current')).toBe('page')
+})
+
+it('does not overwrite a concurrent role layout change when a long press ends', async () => {
+  const { role, save, press, order } = await roleDragFixture(true)
+  await press('one', () => role('two'))
+  expect(save).toHaveBeenCalledOnce()
+  expect(screen.getByText(en.ui.roleLayoutChanged)).toBeTruthy()
+  expect(order()).toEqual(['one', 'two', 'three', 'four'])
 })
 
 it('organizes roles, folds a group and restores custom order with new and missing roles', async () => {

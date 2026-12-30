@@ -306,6 +306,7 @@
     "restoreConflict": "角色设定刚刚发生变化，请重新打开历史版本核对。",
     "rolesList": "角色",
     "organizeRoles": "整理角色",
+    "roleDragHint": "长按列表中的角色，拖动排序或拖到分组标题换组，松开自动保存。",
     "roleOrganizeHint": "拖动角色可排序或换组，也可用箭头和下拉框。删除分组后，角色会回到未分组。",
     "roleUngrouped": "未分组",
     "roleGroup": "角色分组",

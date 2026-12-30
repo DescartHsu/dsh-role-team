@@ -306,6 +306,7 @@
     "restoreConflict": "The settings changed. Reopen history to review the latest version.",
     "rolesList": "Roles",
     "organizeRoles": "Organize roles",
+    "roleDragHint": "Press and hold a role in the list, then drag to reorder or drop on a group heading to move. Changes save automatically.",
     "roleOrganizeHint": "Drag a role to reorder it or drop it on a group heading to move it. You can also use the arrows and menus. Removing a group returns its roles to Ungrouped.",
     "roleUngrouped": "Ungrouped",
     "roleGroup": "Role group",

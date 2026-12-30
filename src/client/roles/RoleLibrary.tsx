@@ -1,5 +1,6 @@
 import { ActivityProvider, ActivityBadge } from './ActivityTimeline.js'
 import { useRoleDirectory } from './RoleOrganizer.js'
+import { useRoleDrag } from './useRoleDrag.js'
 import { AvatarEditor, RoleAvatar, saveRoleAvatar, useRoleAvatar } from './RoleAvatar.js'
 import { useMobileStack } from '../mobile.js'
 import { PaneDivider, paneStyle, usePaneWidths } from '../PaneDivider.js'
@@ -52,6 +53,7 @@ export function RoleLibrary({
   const [folded, setFolded] = useState<string[]>([])
   const grouped = directory.sections.length > 1
   const { listScreen, setScreen } = useMobileStack(mobile, 'role', !!id)
+  const drag = useRoleDrag(!mobile || listScreen ? directory.move : undefined)
   useEffect(() => {
     if (mobile && !id && !listScreen) setScreen('list')
   }, [mobile, id, listScreen])
@@ -64,10 +66,11 @@ export function RoleLibrary({
   return (
     <ActivityProvider><section className="rt-library">
       <div className="rt-library-grid">
-        {(!mobile || listScreen) && <aside style={paneStyle(listSize.widths.list)} className="rt-rolelist rt-list" aria-label={t('rolesList')}>
+        {(!mobile || listScreen) && <aside style={paneStyle(listSize.widths.list)} className="rt-rolelist rt-list"
+          aria-label={t('rolesList')} aria-busy={directory.busy} data-dragging={!!drag.dragging || undefined} {...drag.handlers}>
           <header>
             <h3>{t('rolesList')}</h3>
-            <button className="rt-organize-trigger" title={t('organizeRoles')} aria-label={t('organizeRoles')}
+            <button className="rt-organize-trigger" title={t('organizeRoles') + ' · ' + t('roleDragHint')} aria-label={t('organizeRoles')}
               onClick={() => directory.open('')}>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"
                 strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -84,9 +87,13 @@ export function RoleLibrary({
               <IconPlusOutlineRegular size={16} />{mobile && t('newRole')}
             </button>
           </header>
+          <Notice>{directory.error}</Notice>
+          <div ref={drag.badge} className="rt-role-drag" hidden={!drag.dragging} aria-hidden="true">
+            {directory.byId.get(drag.dragging)?.name}
+          </div>
           {directory.sections.map(section => <Fragment key={section.id}>
-            {grouped && (section.id || section.roles.length > 0) && (
-              <button className="rt-role-group" aria-expanded={!folded.includes(section.id)}
+            {grouped && (section.id || section.roles.length > 0 || drag.dragging) && (
+              <button className="rt-role-group" data-rt-group={section.id} aria-expanded={!folded.includes(section.id)}
                 title={section.name} onClick={() => setFolded(previous => previous.includes(section.id)
                   ? previous.filter(key => key !== section.id) : [...previous, section.id])}>
                 <IconChevronRightOutlineRegular size={13} />
@@ -96,9 +103,12 @@ export function RoleLibrary({
             {(!grouped || !folded.includes(section.id)) && section.roles.map(roleId => {
               const r = directory.byId.get(roleId)!
               return (
-                <div key={r.id} className="rt-list-row">
+                <div key={r.id} className="rt-list-row" data-rt-group={section.id} data-drag={r.id === drag.dragging || undefined}>
                   <button
                     title={r.name}
+                    data-rt-role={r.id}
+                    aria-description={t('roleDragHint')}
+                    onDragStart={e => e.preventDefault()}
                     aria-current={id === r.id ? 'page' : undefined}
                     onClick={() => {
                       if (id === r.id && mobile) setScreen('role')

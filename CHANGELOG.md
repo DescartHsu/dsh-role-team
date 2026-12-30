@@ -4,6 +4,12 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.4] - 2026-12-30
+
+- Press and hold roles in the library to reorder them or move them between groups. Dropping saves the change without switching chats.
+- Show the role picture in Wallpaper Engine’s assistant avatar slot, preserving its size, shape and repeat interval. Clearing the picture restores the original assistant avatar.
+- Keep the role ordering arrows visible on narrow screens.
+
 ## [0.7.3] - 2026-12-30
 
 - Open role conversations with the settings pane collapsed, including after switching, creating or reopening a role.
