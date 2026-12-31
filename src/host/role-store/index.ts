@@ -117,6 +117,9 @@ export class RoleStore {
     return task
   }
 
+  // Prevent library watchers from publishing partial records during restore.
+  withBackupLock<T>(work: () => Promise<T>) { return this.locked(work) }
+
   private async rolePath(id: string, create = false) {
     const path = join(this.root, fileId.parse(id))
     await directory(path, create)

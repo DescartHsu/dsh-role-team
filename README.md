@@ -17,7 +17,7 @@
   <p>
     <a href="https://www.npmjs.com/package/@descart/dsh-role-team"><img src="https://img.shields.io/npm/v/@descart/dsh-role-team?style=flat-square&amp;color=4b6fff" alt="npm version" /></a>
     <img src="https://img.shields.io/badge/DSH-0.4.x-4D6BFE?style=flat-square" alt="DeepSeek Harness compatibility" />
-    <img src="https://img.shields.io/badge/tests-1%2C406%20passing-10b981?style=flat-square" alt="1,406 passing unit tests" />
+    <img src="https://img.shields.io/badge/tests-1%2C412%20passing-10b981?style=flat-square" alt="1,412 passing unit tests" />
     <a href="https://github.com/DescartHsu/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/DescartHsu/dsh-role-team?style=flat-square" alt="GitHub stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangjiaxinGZS/dsh-role-team?style=flat-square" alt="MIT License" /></a>
     <!-- Uncomment after awesome-dsh-plugin PR is merged:
@@ -40,8 +40,23 @@ This fork tracks [upstream 0.7.1 and its follow-up fix](https://github.com/Zhang
 ![dsh-role-team multi-column federated workbench with live org tree and team panels](docs/assets/en/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.9.3
+dsh plugin --profile desktop add @descart/dsh-role-team@0.9.4
 ```
+
+### Backup and restore
+
+Go to **Settings → Role Team → Backup and restore** on the DSH host. Choose an existing local folder, mounted share or synced folder. The default is `backups/` beside the role library.
+
+1. Wait for active work to finish. Back up all data, a single role or one team with its roles. Enter a separate password of at least 10 characters. Keep it apart from the encrypted `.rtbackup` file. Lost passwords cannot be recovered.
+2. Copy the backup and original workspace documents separately. Install this plugin on a compatible host, preferably with an empty profile and library. Select the folder on the receiving host, load it and verify the file. Import only trusted archives.
+3. Review conflicts and missing chats. Map previous paths to existing folders. Confirm to create a safety copy using the same password and restore. Restart DSH fully. Existing identities are never overwritten. For same-host recovery, choose independent role copies to import profiles, experience and knowledge without teams, chats or remote identities.
+4. Verify workspaces, roles, teams, models and messages before retiring the old device. Re-enable learning, role timers, remote chat and permissions after review.
+
+Includes published roles and revisions, experience, layout, avatars, knowledge, study records, readable linked training and team sessions, hierarchy, briefs, federated task boards and office assets. Full backups include model presets. Default training folders are recreated. Both the raw JSON and encrypted file are limited to 256 MiB each. Split larger libraries by role or team.
+
+Transfer workspace files, original attachments, DSH logins, providers, service passwords, host schedules and other plugins separately. Chats and excerpts may contain sensitive data. To preserve remote addresses, explicitly include private keys on both manual export and restore. Disable remote chat on the old device first. New addresses require rejoining groups. Automatic replies and contact agent permissions are disabled on import.
+
+Optional daily or weekly backups use host local time and DSH credentials. While DSH runs, missed slots catch up once. Unchanged data is skipped. Each changed snapshot is independently restorable. Retention covers 1–90 managed, unchanged automatic files only. Manual and pre-restore copies stay separate.
 
 ### Team topology
 
@@ -236,7 +251,7 @@ Each of the 7 mechanisms below was engineered from real failure modes surfaced d
 
 ## Benchmarks & Honest Scope
 
-All numbers below come from isolated-host runs with deterministic external graders and independent re-judging (`0` cherry-picking), backed by **1,406** passing automated tests with **3** skipped (52 test files). Raw ledgers, failure breakdowns, and reproduction scripts live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+All numbers below come from isolated-host runs with deterministic external graders and independent re-judging (`0` cherry-picking), backed by **1,412** passing automated tests with **3** skipped (53 test files). Raw ledgers, failure breakdowns, and reproduction scripts live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
 ### A. Multi-Layer Topology Scaling
 
@@ -298,7 +313,7 @@ There is no universal topology (forcing 3 layers onto 12 independent tasks slowe
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.3.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.4.tgz
 ```
 
 Set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. The plugin applies the folder on your next question, including chats in legacy automatic sandboxes. Start a new chat if a legacy conversation already has a different custom directory. The model receives a partial file listing and relevant text excerpts. PDF and Office documents require available document tools. Clear the field to give each new session its own folder.
@@ -316,7 +331,7 @@ Use model assignment in the team workbench to route members to different models 
 Verified with DSH `0.4.0-rc.1`, `0.4.0-rc.2` and `0.4.1-alpha.1`. The host accepts later 0.4.x builds within the range. Recheck API compatibility on new releases. Update the active profile on the host and restart DSH. Keep the role library in place. To test another DSH release, pass its CLI entry point as the optional second argument below. The check needs pnpm and uses a temporary profile, synthetic roles and a loopback MQTT broker with no model calls.
 
 ```sh
-npm run check:host -- ./descart-dsh-role-team-0.9.3.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
+npm run check:host -- ./descart-dsh-role-team-0.9.4.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
 ```
 
 ### Coaching activity (0.7.0-dsh04.8)

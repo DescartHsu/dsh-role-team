@@ -31,6 +31,7 @@ import en from '../../locales/en-US.json' with { type: 'json' }
 import zh from '../../locales/zh-CN.json' with { type: 'json' }
 import css from './ui.css'
 import appearance from './appearance.css'
+import backupCss from './backup.css'
 import topologyCss from './workbench/topology/topology.css'
 import officeCss from './workbench/office/office.css'
 import orgTreeCss from './org-tree/org-tree.css'
@@ -81,7 +82,7 @@ function mount(ctx: Context) {
   ctx.effect(() => ctx.locale.register('roleTeam', { en: en.ui, zh: zh.ui }))
   ctx.effect(() => {
     const style = document.createElement('style')
-    style.textContent = css + '\n' + orgTreeCss + '\n' + appearance + '\n' + officeCss + '\n' + topologyCss
+    style.textContent = css + '\n' + orgTreeCss + '\n' + appearance + '\n' + officeCss + '\n' + topologyCss + '\n' + backupCss
     document.head.append(style)
     return () => style.remove()
   })

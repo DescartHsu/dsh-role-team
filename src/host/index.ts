@@ -10,6 +10,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session'
 import { principalOf, Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import schema from '@deepseek-ai/schemastery'
 import { activityIndex, roleActivity, updateActivity } from './training/activity.js'
+import { BackupManager } from './backup/index.js'
 import { ReleaseCheck } from './release-check.js'
 import { attachDshGo } from './dsh-go/index.js'
 import { FederationError } from '../shared/federation.js'
@@ -70,6 +71,7 @@ export default class RoleTeamService extends TypertRemoteService implements Role
       .default(defaultRoleDir())
       .volatile(),
   })
+  private backups?: BackupManager
   private readonly updates: ReleaseCheck
   private readonly pathSetting: Volatile<string>
   private roles!: RoleStore
@@ -203,6 +205,8 @@ export default class RoleTeamService extends TypertRemoteService implements Role
         }
         const runtime = new TeamRuntime(this.index, this.roles, native)
         const fed = new FederationRuntime(runtime, new FederationStore(federation))
+        const backups = new BackupManager({ runtime, fed, domain: federation })
+        this.backups = backups
         this.federated = fed
         runtime.federation = fed
         runtime.training.federation = fed
@@ -213,6 +217,8 @@ export default class RoleTeamService extends TypertRemoteService implements Role
           this.resetReady(false)
           if (this.mounted === runtime) this.mounted = undefined
           if (this.federated === fed) this.federated = undefined
+          if (this.backups === backups) this.backups = undefined
+          await backups.stop()
           await fed.dispose()
           await runtime.dispose()
         })
@@ -225,9 +231,17 @@ export default class RoleTeamService extends TypertRemoteService implements Role
         await fed.reattachLive()
         runtime.study.start()
         runtime.chat.start()
+        backups.start()
         attachDshGo(host, runtime)
       },
     )
+  }
+
+  @Remote async backup(input: Input<'backup'>) {
+    // principalOf returns only non-owner callers. Owner and in-process calls are trusted.
+    if (principalOf(this.ctx.invocation)) return { error: 'access' as const }
+    await this.waitReady()
+    return this.backups!.run(input)
   }
 
   @Remote async browseDirectories(request: Input<'browseDirectories'>) {

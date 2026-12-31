@@ -1,3 +1,4 @@
+import { request as backupRequest, response as backupResponse } from './backup.js'
 import { federationMethods } from './federation-rpc.js'
 import {maxParts} from './office-model.js'
 import { BRIEF_RAW_LIMIT } from './brief-length.js'
@@ -44,6 +45,7 @@ const updateInfo = z.strictObject({
 })
 export type UpdateInfo = z.infer<typeof updateInfo>
 export const runtimeMethods = {
+  backup: [backupRequest,backupResponse],
   ...federationMethods,
   getRoleLayout: [z.strictObject({}), roleLayout],
   saveRoleLayout: [roleLayout, roleLayout.nullable()],

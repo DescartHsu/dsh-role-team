@@ -1,3 +1,4 @@
+import { BackupPanel } from './BackupPanel.js'
 import { Mark, Brand } from './Mark.js'
 import { useIsMobile } from './mobile.js'
 import { MigrationGate, missingCards, type MigrationRole } from './MigrationGate.js'
@@ -334,6 +335,7 @@ export function LibrarySettings() {
           {t('save')}
         </button>
       </form>
+      <BackupPanel />
     </section>
   )
 }

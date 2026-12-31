@@ -17,7 +17,7 @@
   <p>
     <a href="https://www.npmjs.com/package/@descart/dsh-role-team"><img src="https://img.shields.io/npm/v/@descart/dsh-role-team?style=flat-square&amp;color=4b6fff&amp;label=npm" alt="npm 版本" /></a>
     <img src="https://img.shields.io/badge/DSH-0.4.x-4D6BFE?style=flat-square" alt="DeepSeek Harness 兼容版本" />
-    <img src="https://img.shields.io/badge/tests-1%2C406%20passing-10b981?style=flat-square" alt="1,406 项自动化测试通过" />
+    <img src="https://img.shields.io/badge/tests-1%2C412%20passing-10b981?style=flat-square" alt="1,412 项自动化测试通过" />
     <a href="https://github.com/DescartHsu/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/DescartHsu/dsh-role-team?style=flat-square" alt="GitHub Stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangjiaxinGZS/dsh-role-team?style=flat-square&amp;label=%E8%AE%B8%E5%8F%AF" alt="MIT 许可证" /></a>
     <!-- awesome-dsh-plugin PR 合并后取消注释：
@@ -36,8 +36,23 @@
 ![dsh-role-team 多栏联邦团队工作台：同屏并行推进多层组织、实时成员结构与四标签团队面板](docs/assets/zh/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.9.3
+dsh plugin --profile desktop add @descart/dsh-role-team@0.9.4
 ```
+
+### 备份与恢复
+
+打开 **设置 → 角色团队 → 备份与恢复**。这里操作的是运行 DSH 的主机。选择本地目录、已挂载的 NAS 或同步盘。默认位置为角色库旁的 `backups/`，默认 Windows 安装对应 `%USERPROFILE%\.dsh-role-team\backups`。
+
+1. 旧电脑上等团队任务结束，在「创建备份」选择全部、一个角色或一个团队及其成员，输入并确认至少 10 个字符的独立密码。保存生成的 `.rtbackup` 文件，另行保管密码。丢失密码无法恢复。
+2. 把备份和工作目录里的原始资料分别复制到新电脑，在相同或兼容版本的 DSH 中安装插件。优先使用空白的目标配置和角色库。打开「恢复备份」，选择文件所在目录，读取目录后选中文件，输入密码并点「校验并预览」。
+3. 检查数量、冲突和缺失会话，把原有路径指向新电脑上已存在的对应资料夹。只导入可信备份，确认后插件会先用相同密码创建 `RoleTeam-before-…` 安全副本。恢复完成后**完全重启 DSH**。原有同名角色、同编号的团队或会话不会被覆盖。同机取回旧知识可选「仅将角色恢复为独立副本」，不带入原团队、会话和远程身份。
+4. 在新电脑核对角色、工作目录、团队、模型和聊天后，再重新开启自动学习、定时任务和远程聊天。保留旧电脑数据直到验收完成。
+
+**备份范围**包括已发布角色及历史版本、经验、分组、知识库、学习记录、头像、关联的培养和团队会话、上下级关系、团队简报、联邦任务板和办公室造型。全库备份还包含模型预设。仅保存仍有关联且可读取的会话。默认培养目录会重新建立。单包原始 JSON 和加密文件各限 256 MiB，超限时请分角色或团队导出。
+
+**请单独迁移**工作区文件、附件原件、DSH 模型和登录配置、服务密码、宿主调度及其他插件。会话、学习内容及资料摘录可能含有隐私。远程角色私钥默认排除。需要保留地址时，仅在可信设备上手动勾选迁移身份，恢复时也要勾选，在旧设备停用远程聊天后再启用新设备。使用新地址需重新加入群聊。自动回复与联系人代理授权默认关闭。
+
+**自动备份**默认关闭。可按本机时间每天或每周执行，保留 1–90 份。DSH 运行期间检查计划，错过后补最近一次。密码由 DSH 凭据服务保存。数据未变时跳过写入，有变化时生成独立加密包。只轮换当前计划登记且内容未被改动的自动备份，手动备份和恢复前副本不会被轮换。
 
 ### 团队拓扑图
 
@@ -247,7 +262,7 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 
 ## 双判实测与诚实适用边界
 
-全部数据均产自隔离真实 DeepSeek Harness 宿主、外部确定性评测器与独立复核（零挑样本）。本版本共运行 52 个测试文件，**1,406 项通过，3 项跳过**。完整原始账本、失败样本与复现脚本见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
+全部数据均产自隔离真实 DeepSeek Harness 宿主、外部确定性评测器与独立复核（零挑样本）。本版本共运行 53 个测试文件，**1,412 项通过，3 项跳过**。完整原始账本、失败样本与复现脚本见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
 
 <p align="center">
   <img src="docs/articles/assets/fig9-layers-contrast.png" alt="单人 vs 2 层 vs 3 层 vs 4 层在 Jinja 851 与 Cookiecutter 367 上的实测对比" width="88%" />
@@ -313,7 +328,7 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.3.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.4.tgz
 ```
 
 新建角色时或在「角色设定 → 默认配置」中设置「培养工作目录」，选择角色库以外的已有文件夹。插件从下一次提问开始使用该目录，支持从旧版自动沙箱切换。旧版中已指定其他目录的会话请点「新对话」。插件会向模型提供部分文件名及相关文本摘录，PDF 和 Office 文档需由模型调用可用工具查阅。清空设置后，每次新建对话会分配独立目录。
@@ -331,7 +346,7 @@ dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.3.tgz
 已验证 DSH `0.4.0-rc.1`、`0.4.0-rc.2` 和 `0.4.1-alpha.1`。允许后续 0.4.x 版本通过宿主版本检查，具体接口仍需复测。升级时请在实际运行 DSH 的机器上更新相同配置并重启，无需删除角色库。开发者可以用下面的命令对其他版本的 DSH 做一次独立安装和启动检查。第二个参数为待测 DSH 的 CLI 脚本路径，省略时使用开发依赖。测试需要 pnpm，使用临时角色和本机 MQTT 服务，不调用模型。
 
 ```sh
-npm run check:host -- ./descart-dsh-role-team-0.9.3.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
+npm run check:host -- ./descart-dsh-role-team-0.9.4.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
 ```
 
 ### 培养会话动态（0.7.0-dsh04.8）

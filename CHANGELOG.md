@@ -4,6 +4,12 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.4] - 2027-01-01
+
+- Add owner-only, encrypted full-library, role and team backups in Settings. Restore portable role files, knowledge, linked session logs, native and federated teams and office assets.
+- Preview conflicts, map workspaces, recover roles as independent copies and save a safety snapshot before import. Remote private keys require explicit manual selection.
+- Add opt-in daily and weekly schedules, unchanged-data detection and retention for automatic backups.
+
 ## [0.9.3] - 2027-01-01
 
 - Add an interactive team topology view with reporting lines, member status and optional live delegation arrows based on available team data.

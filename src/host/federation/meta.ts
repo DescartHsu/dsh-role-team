@@ -32,7 +32,7 @@ export const interruptedSnapshotSchema = z.strictObject({
 })
 export type InterruptedSnapshot = z.infer<typeof interruptedSnapshotSchema>
 
-const document = z.object({
+export const metadataSchema = z.object({
   meta: z.object({
     ...federationMetaSchema.shape,
     permissionPreset: z.string().optional(),
@@ -58,7 +58,7 @@ const document = z.object({
   forkSeatMaps: z.array(z.record(z.string(), z.string())).optional(),
   interruptedSnapshot: interruptedSnapshotSchema.optional(),
 })
-export type FederationMetadata = z.infer<typeof document>
+export type FederationMetadata = z.infer<typeof metadataSchema>
 export class FederationMetadataStore {
   private readonly cache = new Map<string, FederationMetadata>()
   constructor(private readonly root: string) {}
@@ -68,7 +68,7 @@ export class FederationMetadataStore {
       if (!/^meta-[a-f0-9]{64}\.json$/.test(name)) continue
       const file = await readFileText(join(this.root, name))
       if (!file) continue
-      const data = document.parse(JSON.parse(file.text))
+      const data = metadataSchema.parse(JSON.parse(file.text))
       if (name !== 'meta-' + data.meta.runId + '.json') throw new Error('Federation metadata identity mismatch')
       this.cache.set(data.meta.runId, data)
     }
@@ -85,7 +85,7 @@ export class FederationMetadataStore {
         if (!initial) throw new Error('Unknown federation')
         return structuredClone(initial)
       },
-      (raw) => document.parse(raw),
+      (raw) => metadataSchema.parse(raw),
       async (doc, save) => {
         change(doc)
         await save()

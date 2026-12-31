@@ -610,6 +610,133 @@ async function sessionCwd(id: string) {
   return cut.header.cwd!
 }
 
+it('recovers independent backup copies without touching live identities, teams, or the original role', async () => {
+  await service.createRole({ name: 'Other' })
+  const team = await newTeam('Reference')
+  const password = 'Sample copy password'
+  const box = join(folder, 'portable')
+  await mkdir(box)
+  const request = { password, folder: box }
+  const selected = await service.backup({ action: 'save', scope: 'team', id: team.run.runId, identity: false, ...request })
+  const file = selected.saved!.slice(box.length+1)
+  const show = await service.backup({ action: 'inspect', ...request, file })
+  expect(show.preview?.roles).toEqual(['Reviewer'])
+  expect(show.preview?.conflicts).toContain('Reviewer')
+  const plan = (await service.backup({ action: 'inspect', ...request, file, copies: true })).preview!
+  expect(plan).toMatchObject({ roles: ['Reviewer · 2'], teams: [], sessions: 0, conflicts: [] })
+  const restore = { ...request, action: 'restore', file, paths: [], identity: false, confirm: true, copies: true } as const
+  expect((await service.backup({ ...restore, paths: [], hash: show.preview!.hash })).error).toBe('changed')
+  expect((await service.backup({ ...restore, paths: [], hash: plan.hash })).restored).toBe(true)
+  const roles = await service.listRoles()
+  expect(roles).toHaveLength(3)
+  const docs = await Promise.all(roles.map(({roleId})=>service.readDocument({roleId})))
+  expect(docs.some(d=>d?.text.includes('Reviewer · 2') && d.text.includes('rule-one'))).toBe(true)
+  expect((await service.listTeams({})).length).toBe(1)
+  expect((await service.readDocument({roleId}))?.text).toBe(role('rule-one'))
+})
+
+it('encrypts scheduled backups, skips unchanged data, and rotates only its own automatic copies', async () => {
+  if (!ctx.get('credentials')) await ctx.plugin(Credentials, { dshHome: folder, watch: false })
+  const box = join(folder, 'rotation')
+  await mkdir(box)
+  const password = 'Testing retention only'
+  const settings = { folder: box, frequency: 'daily', day: 1, time: '00:00', keep: 1 } as const
+  const manual = await service.backup({ action: 'save', password, folder: box, scope: 'role', id: roleId, identity: false })
+  expect(manual.saved).toBeDefined()
+  const { backups } = service as unknown as { backups: { tick: (now: Date) => Promise<void> } }
+  const day = (n: number) => new Date(Date.now() + n * 86400000)
+  const files = async () => (await readdir(box)).filter(x => x.startsWith('RoleTeam-auto-'))
+  expect(await service.backup({ action: 'schedule', settings, password })).toEqual({})
+  expect(await readFile(join(folder, 'roles', '.backup-settings.json'), 'utf8')).not.toContain(password)
+  await backups.tick(day(1))
+  const first = await files()
+  expect(first).toHaveLength(1)
+  await backups.tick(day(2))
+  expect(await files()).toEqual(first)
+  await service.createRole({ name: 'Revision' })
+  await backups.tick(day(3))
+  const last = await files()
+  expect(last).toHaveLength(1)
+  expect(last).not.toEqual(first)
+  expect((await service.backup({ action: 'inspect', folder: box, file: last[0], password })).preview?.roles).toHaveLength(2)
+  expect(await readFile(manual.saved!)).toBeTruthy()
+  expect(await service.backup({ action: 'pause' })).toEqual({})
+  await service.createRole({ name: 'Paused' })
+  await backups.tick(day(4))
+  expect(await files()).toEqual(last)
+}, 20000)
+
+it('moves an encrypted backup between independent hosts with working chat, office and remapped knowledge', async () => {
+  const source = folder
+  const box = join(folder, 'transfer')
+  await mkdir(box)
+  const password = 'Sample backup phrase'
+  const request = { password, folder: box }
+  const current = (await service.readDocument({ roleId }))!
+  const card = serializeMarkdown({ id: roleId, name: 'Reviewer', defaultWorkspaceCwd: cwd }, 'Portable test profile')
+  expect((await service.saveDocument({ roleId, text: card, expectedHash: current.hash })).ok).toBe(true)
+  const text = serializeMarkdown({ id: 'note', ...memoryFields, scope: 'role_long_term', createdAt: new Date().toISOString() }, 'Review test note')
+  expect((await service.saveDocument({ roleId, memoryId: 'note', expectedHash: null, text })).ok).toBe(true)
+  const { knowledge, passage, workspaceKey } = await import('../src/host/knowledge/storage.js')
+  knowledge(join(folder, 'roles'), roleId, db => {
+    passage(db, workspaceKey(cwd), 'test-hash', 'doc', 'Demo passage for transfer', 55)
+  })
+  await service.saveRoleLayout({ revision: 0, groups: [{ id: 'team', name: 'Desk', roles: [roleId] }], ungrouped: [] })
+  const team = await newTeam('Demo')
+  const runId = team.run.runId
+  await service.saveModelPreset({ name: 'Example policy', roleModels: { [roleId]: { provider: 'fixture', model: 'fixture' } } })
+  await service.saveOffice({ runId, view: '3d', room: 'forest', cast: 'robots' })
+  const chat = await service.openTraining({ roleId })
+  await prompt(chat.sessionId, 'Review the sample')
+  const { saved, error } = await service.backup({ action: 'save', scope: 'all', identity: false, id: '', ...request })
+  expect(error).toBeUndefined()
+  const file = saved!.slice(box.length + 1)
+  const encrypted = await readFile(saved!)
+  expect(encrypted.includes('Portable test profile')).toBe(false)
+  expect((await service.backup({ action: 'inspect', ...request, file, password: password + 'x' })).error).toBe('locked')
+  const before = await service.backup({ action: 'inspect', ...request, file })
+  expect(before.preview?.conflicts).toContain('Reviewer')
+  await ctx.fiber.dispose()
+  folder = join(source, 'target')
+  try {
+    cwd = join(folder, 'new-project')
+    await mkdir(cwd, { recursive: true })
+    await boot()
+    const preview = (await service.backup({ action: 'inspect', file, ...request })).preview!
+    expect(preview).toMatchObject({ conflicts: [], roles: ['Reviewer'], teams: ['Demo'], offices: 1, knowledge: 1, memories: 1 })
+    const plan = { action: 'restore', file, ...request, confirm: true, hash: preview.hash, identity: false,
+      paths: preview.paths.map(p => ({ from: p.from, to: cwd })) } as const
+    expect((await service.backup({ ...plan, paths: [] })).error).toBe('path')
+    expect((await service.backup({ ...plan, hash: '0'.repeat(64) })).error).toBe('changed')
+    expect(await service.listRoles()).toHaveLength(0)
+    const fault = vi.spyOn(service.index.offices, 'put').mockRejectedValueOnce(new Error('fixture fault'))
+    expect((await service.backup(plan)).error).toBe('failure')
+    fault.mockRestore()
+    expect(await service.listRoles()).toHaveLength(0)
+    expect(service.index.training.list()).toHaveLength(0)
+    expect(await ctx.sessionPersistence.stat(chat.sessionId as SessionId)).toBeUndefined()
+    const result = await service.backup(plan)
+    expect(result).toMatchObject({ restored: true })
+    expect(result.saved).toContain('RoleTeam-before-')
+    expect((await service.backup(plan)).error).toBe('conflict')
+    await ctx.fiber.dispose()
+    await boot()
+    expect((await service.getRoleLayout({})).groups[0].roles).toEqual([roleId])
+    expect((await service.readDocument({ roleId, memoryId: 'note' }))?.text).toBe(text)
+    expect((await service.getTeam({ runId })).office?.room).toBe('forest')
+    expect((await service.listModelPresets({}))[0].name).toBe('Example policy')
+    expect(await sessionCwd(chat.sessionId)).toBe(await realpath(cwd))
+    const reader = await ctx.sessionPersistence.open(chat.sessionId as SessionId, 'read')
+    try { expect(JSON.stringify((await reader.read()).events)).toContain('Review the sample') }
+    finally { await reader.close() }
+    await prompt(chat.sessionId, 'Continue the review')
+    const path = await realpath(cwd)
+    knowledge(join(folder, 'roles'), roleId, db => {
+      expect(db.prepare("SELECT scope FROM passages WHERE id IN (SELECT rowid FROM terms WHERE terms MATCH 'demo')").get()?.scope).toBe(workspaceKey(path))
+    })
+  } finally { folder = source }
+}, 30000)
+
 it('keeps a per-role workspace across restarts, overrides and fresh training sessions', async () => {
   const other = join(folder, '其他资料 Project')
   await mkdir(other)
