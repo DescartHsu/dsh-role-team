@@ -4,6 +4,12 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.3] - 2027-01-01
+
+- Add an interactive team topology view with reporting lines, member status and optional live delegation arrows based on available team data.
+- Find members across folded branches, inspect related work and open chats without marking other conversations read.
+- Support desktop and mobile layouts, panning, zoom, fit and expanded view.
+
 ## [0.9.2] - 2026-12-31
 
 - Expand the 3D office with partitioned desks, corridors, coffee and meeting rooms, a library, a sky garden, a discussion area and a furnished balcony. Add eight camera presets and panning.

@@ -1,5 +1,6 @@
 import { RoleAvatar } from '../roles/RoleAvatar.js'
 import { Mark } from '../Mark.js'
+import { TeamTopology, TopologyIcon } from './topology/TeamTopology.js'
 import { TeamOffice } from './office/TeamOffice.js'
 import { Glyph } from './office/OfficeView.js'
 import { useMobileStack } from '../mobile.js'
@@ -665,9 +666,12 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
     [focus, setFocus] = useState(() => restore?.seatId ?? ''),
     [add, setAdd] = useState(false)
   const single = mobile || layout === 'focus'
-  const [office, setOffice] = useState(false)
+  const [view, setView] = useState<'chat' | 'office' | 'topology'>('chat')
+  const office = view === 'office'
+  const topology = view === 'topology'
+  const visual = view !== 'chat'
   function openChat(id: string) {
-    setOffice(false)
+    setView('chat')
     setFocus(id)
     if (!mobile) setLayout('focus')
   }
@@ -738,7 +742,7 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
       keepSelection()
       col.scrollIntoView?.({ block: 'nearest', inline: 'start', behavior: 'instant' })
     }
-  }, [single, office])
+  }, [single, visual])
   const defaults = usePaneWidths('workbench')
   const width = Math.min(960, Math.max(320, defaults.widths.column ?? 480))
   const columns = usePaneWidths('team.' + id + '.members')
@@ -799,10 +803,10 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
     setFocus(seatId)
   }, [keepSelection])
   const viewed = visibleSeats.find(s => s.seatId === viewedId)
-  useReadReceipt(!office && loaded?.run.status === 'active' ? viewed?.currentSessionId : undefined)
+  useReadReceipt(!visual && loaded?.run.status === 'active' ? viewed?.currentSessionId : undefined)
   useLayoutEffect(() => {
     if (!restore || !loaded) return
-    setOffice(false)
+    setView('chat')
     const nextSeat = visibleSeats.some((s) => s.seatId === restore.seatId) ? restore.seatId : loaded.run.leaderSeatId
     setFocus(nextSeat)
     setDrawerMode(restore.drawerOpen ? 'focus' : null)
@@ -820,7 +824,7 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
     if (!workspaceSeat || !loaded) return
     const seat = visibleSeats.find(s => s.currentSessionId === workspaceSeat.sessionId)
     if (!seat) return
-    setOffice(false)
+    setView('chat')
     setFocus(seat.seatId)
     if (!single) {
       keepSelection()
@@ -832,7 +836,7 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
   const pickSeatRef = useRef<(seatId: string) => void>(() => {})
   pickSeatRef.current = (seatId: string) => {
     setFocus(seatId)
-    if (single) return
+    if (single || visual) return
     keepSelection()
     const container = board.current
     const item = Array.from(container?.children ?? []).find(el => el.getAttribute('data-seat') === seatId)
@@ -946,12 +950,15 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
           <strong title={run.title}>{run.title}</strong>
           <div className="rt-segment">
             {(['columns', 'focus'] as const).map(k => (
-              <button aria-pressed={!office && layout === k} key={k} onClick={() => { setOffice(false); setLayout(k) }}>
+              <button aria-pressed={!visual && layout === k} key={k} onClick={() => { setView('chat'); setLayout(k) }}>
                 {t(k)}
               </button>
             ))}
-            <button type="button" className="rt-office-toggle" aria-pressed={office} onClick={()=>setOffice(true)}>
+            <button type="button" className="rt-office-toggle" aria-pressed={office} onClick={() => setView('office')}>
               <Glyph name="office"/>{t('office')}
+            </button>
+            <button type="button" className="rt-office-toggle" aria-pressed={topology} onClick={() => setView('topology')}>
+              <TopologyIcon/>{t('topology')}
             </button>
           </div>
         </div>
@@ -974,7 +981,9 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
         activeDelegations={tasks.activeDelegations} busySeatIds={tasks.busySeatIds} backgroundJobSeatIds={tasks.backgroundJobSeatIds} hostBusySessionIds={hostBusySessionIds} hostBgJobSessionIds={hostBgJobSessionIds} pendingApprovalSeatIds={tasks.pendingApprovalSeatIds} interruptedSnapshot={tasks.interruptedSnapshot}
         onChanged={() => { team.refresh(); onMembersChanged() }} federated={federated} onInterrupt={(seat, turn) => { void interrupt.run(async () => {
         await call('interruptFederatedSeat', { runId: id, seatId: seat.seatId, expectedGeneration: seat.currentGeneration, expectedTurn: turn })
-      }) }} mobile={mobile ? { onBack, onLibrary, modelTrigger, office, toggleOffice: () => setOffice(!office), onPanel: event => openPanel(undefined, event.detail === 0),
+      }) }} mobile={mobile ? { onBack, onLibrary, modelTrigger, office, topology,
+        toggleOffice: () => setView(office ? 'chat' : 'office'), toggleTopology: () => setView(topology ? 'chat' : 'topology'),
+        onPanel: event => openPanel(undefined, event.detail === 0),
         onSettings: () => showSettings(true), onAdd: () => federated ? setOrgEdit(true) : setAdd(true), taskButton, activeTaskCount } : undefined} seats={seats} active={active} target={target} selected={selected} pickSeat={pickSeat}
         canCoach={canCoachSeat} hasRole={hasRoleInLibrary} canReset={canResetSeat} canRemove={canRemoveSeat}
         onCoach={(seat) => {
@@ -1056,19 +1065,21 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
         <LeaderPolicySettings key={data.run.runId} run={data.run} federated={federated} refresh={team.refresh} />
       </Modal>}
       <div className="rt-floor">
+        {topology && <TeamTopology key={id} team={data} seats={seats} tasks={tasks} busy={hostBusySessionIds} jobs={hostBgJobSessionIds}
+          target={target} onSelect={setFocus} onChat={openChat} onTasks={() => openPanel()} />}
         {office && <TeamOffice key={id} refresh={team.refresh} team={data} seats={seats} tasks={tasks} busy={hostBusySessionIds} jobs={hostBgJobSessionIds}
           target={target} onSelect={setFocus} onChat={openChat} onTasks={()=>openPanel()} />}
         <SingleColumnContext.Provider value={single}>
         <div ref={board} className={'rt-columns' + (single ? ' rt-single' : '')}
           onPointerDownCapture={releaseLock} onWheelCapture={releaseLock} onTouchMoveCapture={releaseLock} onKeyDownCapture={releaseLock}
           onScroll={e => {
-            if (single) return
+            if (single || visual) return
             if (scrollLock.current !== undefined) return keepSelection()
             const id = dominantSeat(e.currentTarget)
             if (id) setFocus(id)
           }}
           style={{
-            display: office ? 'none' : undefined,
+            display: visual ? 'none' : undefined,
             '--rt-column-width': defaults.widths.column ? width + 'px' : undefined,
             '--rt-count': Math.max(1, seats.length),
           } as React.CSSProperties}>
@@ -1085,7 +1096,7 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
                   seat={s}
                   team={data}
                   refresh={team.refresh}
-                  single={single} focused={target === s.seatId} parked={office || (single && target !== s.seatId)}
+                  single={single} focused={target === s.seatId} parked={visual || (single && target !== s.seatId)}
                   formalSessionIds={formalSessionIds}
                   hostBusySessionIds={hostBusySessionIds}
                   hostBgJobSessionIds={hostBgJobSessionIds}
@@ -1134,6 +1145,7 @@ function MemberBar({ onOpenEditor, onOpenBrief, runId, teamTitle, roles, forceOp
   onInterrupt(seat: Seat, turn: number): void
   mobile?: {
     office: boolean; toggleOffice(): void
+    topology: boolean; toggleTopology(): void
     onBack(): void; onLibrary?: () => void; onPanel(event: React.MouseEvent<HTMLButtonElement>): void; onSettings(): void; onAdd(): void
     modelTrigger(): HTMLButtonElement | undefined | null
     taskButton: React.RefObject<HTMLButtonElement>; activeTaskCount: number
@@ -1367,6 +1379,8 @@ function MemberBar({ onOpenEditor, onOpenBrief, runId, teamTitle, roles, forceOp
     </button>
     <button className="rt-icon rt-office-toggle" type="button" aria-label={t(mobile.office?'officeBack':'office')}
       aria-pressed={mobile.office} onClick={mobile.toggleOffice}><Glyph name={mobile.office?'chat':'office'}/></button>
+    <button className="rt-icon rt-office-toggle" type="button" aria-label={t(mobile.topology ? 'officeBack' : 'topology')}
+      aria-pressed={mobile.topology} onClick={mobile.toggleTopology}>{mobile.topology ? <Glyph name="chat"/> : <TopologyIcon/>}</button>
     <button className="rt-icon rt-mobile-tasks" ref={mobile.taskButton} title={t('teamPanel')} aria-label={t('teamPanel')}
       aria-haspopup="dialog" onClick={mobile.onPanel}>
       <IconFlatListOutlineRegular size={18} />{mobile.activeTaskCount > 0 && <small>{mobile.activeTaskCount}</small>}

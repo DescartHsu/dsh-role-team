@@ -11,6 +11,7 @@ import { Client, type Seat, type Ui } from '../src/client/ui.js'
 import { SchedulePanel } from '../src/client/workbench/SchedulePanel.js'
 import type { ScheduleRow } from '../src/shared/schedules.js'
 import { taskOwner, TeamPreview } from '../src/client/workbench/TaskBoard.js'
+import { TeamTopology } from '../src/client/workbench/topology/TeamTopology.js'
 import { Workbench } from '../src/client/workbench/Workbench.js'
 import {
   type MemberPickerBinding,
@@ -2218,6 +2219,72 @@ it('keeps the just-saved office when reopening settings before the next team ref
   expect(screen.getByText(en.ui.officePixel).getAttribute('aria-pressed')).toBe('true')
 })
 
+it('shows only current delegations between visible team members in the topology', () => {
+  const h = harness(vi.fn(async () => undefined))
+  const seats = [seat('lead', null), seat('left', 'lead'), seat('right', 'lead')]
+  const link = { fromSeatId: 'left', toSeatId: 'right', summary: 'Review', delegationId: 'a' }
+  const onSelect = vi.fn()
+  const props = {
+    team: { run: { status: 'active', leaderSeatId: 'lead' }, seats },
+    seats, busy: new Set(), jobs: new Set(), target: 'left', onSelect, onChat: vi.fn(), onTasks: vi.fn(),
+    tasks: {
+      grouped: [[], [], []], pendingApprovalSeatIds: ['right'],
+      activeDelegations: [link, { ...link, delegationId: 'b', toSeatId: 'unknown' },
+        { ...link, delegationId: 'c', toSeatId: 'left' }, { ...link, delegationId: 'd', summary: 'Check' }],
+    },
+  } as unknown as ComponentProps<typeof TeamTopology>
+  h.mount(<TeamTopology {...props} />)
+  expect(document.querySelectorAll('.rt-map-flow.wait')).toHaveLength(1)
+  expect(document.querySelector('.rt-map-connection')?.textContent).toContain(en.ui.seatApproval)
+  fireEvent.click(screen.getByLabelText(en.ui.topoNextEdge))
+  expect(screen.getByText('Check')).toBeTruthy()
+  fireEvent.click(document.querySelector('.rt-map-connection')!)
+  expect(onSelect).toHaveBeenCalledWith('right')
+  fireEvent.click(screen.getByLabelText(en.ui.topoShow))
+  expect(document.querySelectorAll('.rt-map-flow')).toHaveLength(0)
+  expect(document.querySelectorAll('.rt-map-line')).toHaveLength(2)
+})
+
+it('finds hidden team members in the topology and preserves unread state until opening chat',async()=>{
+  installTestStorage()
+  const run={runId:'a',title:'Team',status:'active',leaderSeatId:'lead',rootSessionId:'lead-session'}
+  const seats=[seat('lead',null),seat('group','lead'),seat('member','group'),seat('peer','lead')]
+  seats[2].displayName=seats[3].displayName='Analyst'
+  const h=harness(vi.fn(async(method:string)=>{
+    if(method==='listTeams')return [run]
+    if(method==='getTeam')return {run,seats}
+    return []
+  }))
+  const id='member-session' as SessionReference['sessionId']
+  const states = new Map<typeof id,import('@deepseek-ai/dsh-client-ui-session-status/client').SessionStatus>()
+  states.set(id,{running:false,completionUnread:true,completionFailed:false,pendingInteraction:undefined})
+  const mark=vi.fn(async () => { states.delete(id) })
+  h.ui.sessionStatus={subscribe:()=>()=>{},getSnapshot:()=>states,mark}
+  const focused=vi.spyOn(document,'hasFocus').mockReturnValue(true)
+  try{
+    h.mount(<Workbench roles={[]} />)
+    fireEvent.click(await screen.findByText(en.ui.topology))
+    const map=within(screen.getByRole('region',{name:en.ui.topoTitle}))
+    expect(document.querySelectorAll('.rt-map-line')).toHaveLength(3)
+    fireEvent.click(map.getByRole('button',{name:en.ui.topoFold+' · group'}))
+    expect(document.querySelectorAll('.rt-map-person')).toHaveLength(3)
+    const input=map.getByRole('searchbox')
+    fireEvent.change(input,{target:{value:'ANALYST'}})
+    fireEvent.keyDown(input,{key:'Enter'})
+    const selected=()=>document.querySelector('.rt-map-person[aria-pressed=true]')?.getAttribute('data-seat')
+    expect(selected()).toBe('member')
+    expect(document.querySelector('.rt-map-person[data-seat=member]')?.getAttribute('aria-label')).toContain(en.ui.seatUnread)
+    fireEvent.click(map.getByLabelText(en.ui.topoNext))
+    expect(selected()).toBe('peer')
+    fireEvent.click(map.getByLabelText(en.ui.topoNext))
+    expect(mark).not.toHaveBeenCalledWith(id,false)
+    fireEvent.click(map.getByRole('button',{name:en.ui.officeChat}))
+    expect(document.querySelector('.rt-map')).toBeNull()
+    expect(document.querySelector('.rt-column')?.getAttribute('data-seat')).toBe('member')
+    await waitFor(()=>expect(mark).toHaveBeenCalledWith(id,false))
+  }finally{focused.mockRestore()}
+})
+
 it('opens the team office, follows live approvals and opens a seat on the next floor', async () => {
   installTestStorage()
   const run = { runId: 'a', title: 'Studio', status: 'active', leaderSeatId: 'lead', rootSessionId: 'lead-session' }
@@ -3131,7 +3198,7 @@ it('shows native projected tasks with blockers and opens their owner in single c
   expect(screen.getByTitle(en.ui.teamPanelHint).contains(opener)).toBe(true)
   expect(opener.getAttribute('aria-expanded')).toBe('false')
   expect(Array.from(document.querySelectorAll('.rt-team-navigation .rt-segment button'), b => b.textContent))
-    .toEqual([en.ui.columns, en.ui.focus, en.ui.office])
+    .toEqual([en.ui.columns, en.ui.focus, en.ui.office, en.ui.topology])
   const chat = document.querySelector('.rt-column')
   fireEvent.click(opener)
   expect(opener.getAttribute('aria-expanded')).toBe('true')
