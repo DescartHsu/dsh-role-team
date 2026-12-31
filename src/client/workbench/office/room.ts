@@ -181,7 +181,8 @@ export function paintRoom(p: Pixels, w: number, h: number, night: boolean, room:
     }
   }
   b(left, 58, span, 11, night ? '#235685' : '#2fa6bc')
-  for (let x = left; x < right - 8; x += 5) b(x, 59 + ((x * 7) % 9), 3 + (x % 5), 1, night ? '#5981aa' : '#9eeaeb')
+  for (let x = left; x < right - 8; x += 5)
+    b(x, 59 + ((x * 7) % 9), 3 + (x % 5), 1, night ? '#5981aa' : '#9eeaeb')
   for (let j = 0; j < 5; j++) b(sun - 7 + (j % 3), 58 + j * 2, 14 - j * 2, 1, cream)
   // Lighthouse and breakwater
   const tower = c - Math.round(span * 0.26)

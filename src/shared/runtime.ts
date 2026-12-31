@@ -9,7 +9,7 @@ import { studyFocus, studySettings } from './study.js'
 import { background, jobId, taskId, knowledgePage } from './background.js'
 import { roleLayout } from './role-layout.js'
 import {
-  fileId, memoryMeta, memoryWriteFields, roleMeta, roleAvatar,
+  fileId, memoryMeta, memoryWriteFields, roleMeta, roleAvatar, officeFigure,
   teamBrief,
   briefSaveResult,
   indexRecords,
@@ -100,7 +100,8 @@ export const runtimeMethods = {
   getTeamBrief: [run, teamBrief.nullable()],
   saveTeamBrief: [run.extend({ text: z.string().max(BRIEF_RAW_LIMIT, `Team brief exceeds ${BRIEF_RAW_LIMIT} raw characters. Keep long logs in a workspace file and link to it.`), expectedHash: hash.nullable() }), briefSaveResult],
   getTeam: [run, team.extend({ office: indexRecords.team_offices.optional(), engine: z.enum(['native-tree-v1', 'federated-roots-v1']).optional(), capabilities: z.strictObject({ schedules: z.boolean() }).optional(), formalSessionIds: z.array(id).optional() })],
-  saveOffice: [indexRecords.team_offices.omit({ models: true }).extend({
+  saveOffice: [indexRecords.team_offices.omit({ models: true, figures: true }).extend({
+    figureChange: z.strictObject({seatId: id, figure: officeFigure.nullable()}).optional(),
     change: z.strictObject({seatId: id, model: indexRecords.team_costumes.omit({revision:true}).nullable()}).optional(),
   }), indexRecords.team_offices],
   getOfficeModel: [run.extend({seatId: id, revision: id}), indexRecords.team_costumes.nullable()],

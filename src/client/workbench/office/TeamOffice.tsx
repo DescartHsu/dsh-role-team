@@ -88,6 +88,7 @@ export function TeamOffice({
       roleId: s.roleId,
       lead: id === team.run.leaderSeatId,
       art: art.data?.get(id) ?? undefined,
+      figure: team.office?.figures?.find((f) => f.seatId === id)?.figure,
       custom: custom.some((m) => m.seatId === id),
     }
   })
@@ -109,6 +110,9 @@ export function TeamOffice({
               await call('saveOffice', {
                 runId,
                 ...draft.look,
+                ...(draft.figure !== undefined && {
+                  figureChange: { seatId: draft.seatId, figure: draft.figure },
+                }),
                 ...(draft.model !== undefined && {
                   change: { seatId: draft.seatId, model: draft.model },
                 }),

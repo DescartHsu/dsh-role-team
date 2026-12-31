@@ -4,6 +4,12 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.1] - 2026-12-31
+
+- Add animated 3D characters with per-desk hairstyles, accessories and colors, plus a close-up camera with soft background focus.
+- Replace the pixel panorama with modeled interiors and scenery. New teams start in 3D. Existing view choices and uploaded art are preserved.
+- Keep uploaded images as desk portraits in 3D and as characters in the classic pixel view.
+
 ## [0.9.0] - 2026-12-31
 
 - Add an animated team office with live member activity, task ownership, delegation links and direct access to existing conversations.

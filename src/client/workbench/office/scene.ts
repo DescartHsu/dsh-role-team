@@ -9,7 +9,8 @@ export function plan(width: number, height: number, count: number) {
   const portrait = width / Math.max(1, height) < 1.23
   const columns = portrait ? 2 : 3
   const h = portrait ? 376 : 280
-  const w = 2 * Math.round(Math.max(160 * columns, Math.min(202 * columns, (width * h) / Math.max(1, height))) / 2)
+  const w =
+    2 * Math.round(Math.max(160 * columns, Math.min(202 * columns, (width * h) / Math.max(1, height))) / 2)
   const desks = Array.from({ length: capacity }, (_, i) => {
     const column = i % columns
     const leadFirst = !portrait && (count === 1 || count > 2) && i < 2

@@ -1,6 +1,6 @@
 import { Pixels, cream, honey, ink, mint, oak, plant } from './room.js'
 import type { SeatActivityState } from '../activity.js'
-import type { OfficeLook } from '../../../shared/index.js'
+import type { OfficeLook, OfficeFigure } from '../../../shared/index.js'
 import { tile, type Sheet } from './atlas.js'
 
 export type OfficeState = SeatActivityState | 'archived' | 'resetting'
@@ -11,6 +11,7 @@ export type Actor = {
   lead: boolean
   cast: OfficeLook['cast']
   sheet?: Sheet
+  figure?: OfficeFigure
 }
 export function model(a: Actor) {
   return a.cast === 'mix' ? (['people', 'cats', 'robots'] as const)[a.skin % 3] : a.cast

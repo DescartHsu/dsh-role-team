@@ -162,11 +162,22 @@ export const officeLook = z.strictObject({
   cast: z.enum(['people', 'cats', 'robots', 'mix']),
 })
 export type OfficeLook = z.infer<typeof officeLook>
-export const defaultOffice: OfficeLook = { view:'pixel', room: 'harbor', cast: 'people' }
+export const defaultOffice: OfficeLook = { view:'3d', room: 'harbor', cast: 'people' }
+const figureColor = z.string().regex(/^#[0-9a-fA-F]{6}$/)
+export const officeFigure = z.strictObject({
+  kind: z.enum(['people', 'cats', 'robots']),
+  hair: z.enum(['short', 'bob', 'buns', 'tail']),
+  accessory: z.enum(['none', 'headset', 'glasses', 'flower']),
+  hairColor: figureColor, outfit: figureColor, skin: figureColor, eyes: figureColor,
+})
+export type OfficeFigure = z.infer<typeof officeFigure>
 export const costume = z.strictObject({ frames: z.int().min(1).max(8), image: roleAvatar })
 export type Costume = z.infer<typeof costume>
 export const indexRecords = {
-  team_offices: officeLook.extend({ runId: key, models: z.array(z.strictObject({ seatId: key, revision: key })) }),
+  team_offices: officeLook.extend({
+    runId: key, models: z.array(z.strictObject({ seatId: key, revision: key })),
+    figures: z.array(z.strictObject({seatId:key, figure:officeFigure})).optional(),
+  }),
   team_costumes: costume.extend({ revision: key }),
   remote_broker: brokerRecord,
   remote_roles: chatRecord.extend({ roleId: fileId }),

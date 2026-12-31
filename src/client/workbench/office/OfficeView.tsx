@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { defaultOffice, type Costume } from '../../../shared/index.js'
+import { defaultOffice, type Costume, type OfficeFigure } from '../../../shared/index.js'
 import { Design, edit, useSheets, type Customize, type Draft } from './Design.js'
 import type { Ui } from '../../ui.js'
 import { capacity, plan, renderer, type Link, type Plan, type View } from './scene.js'
@@ -13,6 +13,7 @@ export type Member = {
   detail?: string
   roleId?: string | null
   art?: Costume
+  figure?: OfficeFigure
   custom?: boolean
 }
 type Props = Customize & {
@@ -27,6 +28,8 @@ type Props = Customize & {
   t: Ui['t']
 }
 const shapes = {
+  focus:
+    'M3 10V5a2 2 0 0 1 2-2h5m4 0h5a2 2 0 0 1 2 2v5m0 4v5a2 2 0 0 1-2 2h-5m-4 0H5a2 2 0 0 1-2-2v-5M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
   paint: 'M3 3h18v7H3zM18 10v4h-6v3M10 17h4v5h-4z',
   office: 'M3 21h18M5 21V4h10v17m0-12h5v12M8 8h1m3 0h.1M8 12h1m3 0h.1m-3 9v-5h3v5',
   people:
@@ -122,10 +125,13 @@ export function OfficeView({
 }: Props) {
   const [draft, setDraft] = useState<Draft>()
   const [locked, setLocked] = useState(false)
-  const [fallback, setFallback] = useState(false)
+  const [fallback, setFallback] = useState(() => !window.WebGL2RenderingContext)
   const labels = useRef<HTMLDivElement>(null)
+  const [close, setClose] = useState(false)
   const [night, setNight] = useState(false)
-  const [paused, setPaused] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
+  const [paused, setPaused] = useState(
+    () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+  )
   const [expanded, setExpanded] = useState(false)
   const viewport = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState([960, 560])
@@ -148,10 +154,16 @@ export function OfficeView({
     if (!wants3d || Diorama) return
     let active = true
     void import('./Diorama.js').then(
-      (module) => { if (active) setDiorama(() => module.Diorama) },
-      () => { if (active) setFallback(true) },
+      (module) => {
+        if (active) setDiorama(() => module.Diorama)
+      },
+      () => {
+        if (active) setFallback(true)
+      },
     )
-    return () => { active = false }
+    return () => {
+      active = false
+    }
   }, [wants3d, Diorama])
   const three = wants3d && !!Diorama
   const sheets = useSheets(visible, editing)
@@ -165,7 +177,8 @@ export function OfficeView({
     actors: visible.map((m) => ({
       id: m.id,
       cast: look.cast,
-      sheet: sheets.get(m.id),
+      sheet: three ? undefined : sheets.get(m.id),
+      figure: editing?.seatId === m.id && editing.figure !== undefined ? (editing.figure ?? undefined) : m.figure,
       lead: m.lead,
       state: m.state,
       skin: styleSeed(m.id),
@@ -235,6 +248,18 @@ export function OfficeView({
           {attention} <span>{t('officePending')}</span>
         </button>
         <div className="rt-bay-tools">
+          {member && three && (
+            <button
+              type="button"
+              aria-pressed={close}
+              title={t(close ? 'officeOverview' : 'officeCloseUp')}
+              aria-label={t(close ? 'officeOverview' : 'officeCloseUp')}
+              onClick={() => setClose(!close)}
+            >
+              <Glyph name="focus" />
+              <span>{t(close ? 'officeOverview' : 'officeCloseUp')}</span>
+            </button>
+          )}
           {member && save && (
             <button
               type="button"
@@ -282,6 +307,7 @@ export function OfficeView({
               width={width}
               height={height}
               paused={paused}
+              close={close}
               labels={labels}
               onError={() => setFallback(true)}
             />
@@ -327,7 +353,22 @@ export function OfficeView({
       </div>
       {member && !editing && (
         <footer>
-          {portrait}
+          {three && member.art ? (
+            <span className="rt-avatar rt-studio-portrait">
+              <canvas
+                ref={(canvas) => {
+                  const sheet = sheets.get(member.id)
+                  if (!sheet || !canvas) return
+                  const edge = member.art!.frames === 1 ? 160 : member.art!.frames <= 4 ? 80 : 40
+                  canvas.getContext('2d')?.drawImage(sheet.source, 0, 0, edge, edge, 0, 0, 80, 80)
+                }}
+                width="80"
+                height="80"
+              />
+            </span>
+          ) : (
+            portrait
+          )}
           <div className="rt-bay-info" aria-live="polite">
             <div>
               <strong title={member.name}>{member.name}</strong>
@@ -336,16 +377,32 @@ export function OfficeView({
                 {details(member)}
               </span>
             </div>
-            <small title={member.detail}>{member.detail || (member.lead ? t('leader') : t('officeMember'))}</small>
+            <small title={member.detail}>
+              {member.detail || (member.lead ? t('leader') : t('officeMember'))}
+            </small>
           </div>
-          {total > 1 && (
+          {three && close && members.length > 1 ? (
             <div className="rt-bay-pages">
-              {icon('prev', t('officePrev'), () => onSelect(members[((floor + total - 1) % total) * capacity].id))}
+              {icon('prev', t('officePrevMember'), () =>
+                onSelect(members[(index + members.length - 1) % members.length].id),
+              )}
               <span>
-                {floor + 1} / {total}
+                {index + 1} / {members.length}
               </span>
-              {icon('next', t('officeNext'), () => onSelect(members[((floor + 1) % total) * capacity].id))}
+              {icon('next', t('officeNextMember'), () => onSelect(members[(index + 1) % members.length].id))}
             </div>
+          ) : (
+            total > 1 && (
+              <div className="rt-bay-pages">
+                {icon('prev', t('officePrev'), () =>
+                  onSelect(members[((floor + total - 1) % total) * capacity].id),
+                )}
+                <span>
+                  {floor + 1} / {total}
+                </span>
+                {icon('next', t('officeNext'), () => onSelect(members[((floor + 1) % total) * capacity].id))}
+              </div>
+            )
           )}
           {icon('board', t('teamPanel'), () => {
             setExpanded(false)

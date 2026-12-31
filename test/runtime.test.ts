@@ -719,6 +719,35 @@ it('isolates office scenes and uploaded characters per team, survives restart an
   expect(service.index.costumes.list()).toEqual([])
 })
 
+it('upgrades a 0.9.0 portrait to a separate 3D look without losing the original frames', async () => {
+  const { preset } = await import('../src/client/workbench/office/preset.js')
+  const { defaultOffice } = await import('../src/shared/index.js')
+  expect(defaultOffice.view).toBe('3d')
+  const a = await newTeam('Studio')
+  const b = await newTeam('Workshop')
+  const runId = a.run.runId
+  const seatId = a.run.leaderSeatId
+  const team = { ...defaultOffice, runId }
+  const model = {frames: 4, image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACgAQAAAACjtFqAAAAAGUlEQVR4nO3BAQ0AAADCoPdP7ewBFAAAADcNIAABZ9loIwAAAABJRU5ErkJggg=='}
+  const old = await service.saveOffice({...team, view: 'pixel', change: {seatId, model}})
+  expect(old.figures).toBeUndefined()
+  const figure = {...preset(4,'people'), hairColor:'#badcee', accessory:'glasses' as const}
+  const figureChange = {seatId, figure}
+  const next = await service.saveOffice({...team, figureChange})
+  expect(next.models).toEqual(old.models)
+  expect(next.figures).toEqual([figureChange])
+  expect((await service.getTeam({runId:b.run.runId})).office).toBeUndefined()
+  await expect(service.saveOffice({...team, figureChange:{...figureChange, seatId:b.run.leaderSeatId}})).rejects.toThrow()
+  await expect(service.saveOffice({...team, figureChange:{seatId, figure:{...figure, outfit:'invalid'}}})).rejects.toThrow()
+  await service.saveOffice({...team, room:'forest'})
+  await ctx.fiber.dispose()
+  await boot()
+  expect((await service.getTeam({runId})).office).toMatchObject({room:'forest', figures:[figureChange]})
+  const restored = await service.saveOffice({...team, figureChange:{seatId,figure:null}})
+  expect(restored.figures).toBeUndefined()
+  expect(await service.getOfficeModel({runId,...old.models[0]})).toMatchObject(model)
+})
+
 it('keeps a role avatar across restart, separate from documents, peers and other revisions', async () => {
   const avatar = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACgAQAAAACjtFqAAAAAGUlEQVR4nO3BAQ0AAADCoPdP7ewBFAAAADcNIAABZ9loIwAAAABJRU5ErkJggg=='
   const ref = { roleId }

@@ -528,21 +528,25 @@ export default class RoleTeamService extends TypertRemoteService implements Role
   }
 
   @Remote async saveOffice(request: Input<'saveOffice'>) {
-    const {runId, change, ...look} = runtimeMethods.saveOffice[0].parse(request)
+    const {runId, change, figureChange, ...look} = runtimeMethods.saveOffice[0].parse(request)
     const runtime = await this.readyRuntime()
     return runtime.ordered('office/' + runId, async () => {
       const team = this.federated?.hasRun(runId)
         ? await this.federationCall(runId, fed => fed.legacyTeam(runId)) : runtime.getTeam(runId)
       const active = new Set(team.seats.filter(s => s.status === 'active').map(s => s.seatId))
-      if (team.run.status !== 'active' || (change && !active.has(change.seatId))) throw new Error('Inactive team or seat')
-      const previous = this.index.offices.get(runId)?.models ?? []
+      if (team.run.status !== 'active' || (change && !active.has(change.seatId)) ||
+        (figureChange && !active.has(figureChange.seatId))) throw new Error('Inactive team or seat')
+      const saved = this.index.offices.get(runId)
+      const figures = (saved?.figures ?? []).filter(f => f.seatId !== figureChange?.seatId && active.has(f.seatId))
+      if (figureChange?.figure) figures.push({seatId: figureChange.seatId, figure: figureChange.figure})
+      const previous = saved?.models ?? []
       const models = previous.filter(m => m.seatId !== change?.seatId && active.has(m.seatId))
       const revision = randomBytes(16).toString('hex')
       if (change?.model) {
         await this.index.costumes.put({ revision, ...change.model })
         models.push({ seatId: change.seatId, revision })
       }
-      const next = { runId, ...look, models }
+      const next = { runId, ...look, models, ...(figures.length ? {figures} : {}) }
       try {
         await this.index.offices.put(next)
       } catch (error) {
