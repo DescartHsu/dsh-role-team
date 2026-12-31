@@ -4,6 +4,12 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.5] - 2027-01-01
+
+- Size 3D and pixel floors for the current team, with one desk per member and up to 20 people per floor. Find a member directly from the headcount.
+- Widen aisles and the balcony, add reading and brainstorming corners and distribute break destinations across the larger floor.
+- Rotate high fives, waves, handshakes and nods between idle 3D characters, with optional matching GLB clips and a fallback bow.
+
 ## [0.9.4] - 2027-01-01
 
 - Add owner-only, encrypted full-library, role and team backups in Settings. Restore portable role files, knowledge, linked session logs, native and federated teams and office assets.

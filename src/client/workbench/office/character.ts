@@ -138,7 +138,8 @@ export function character(k: Workshop, g: T.Group, a: Actor): Animator {
     const working = pose.settled
     const { standing: up, walk, stride, away } = pose
     const step = Math.sin(stride) * walk
-    const { hop, bend, lift: reach, contact } = choreography(pose.beat)
+    const greeting = choreography(pose.beat, pose.greeting, pose.side)
+    const { hop, bend, lift: reach, contact, nod, grasp, shake } = greeting
     const bounce = (1 - Math.cos(stride * 2)) * 0.028 * walk + hop - bend
     const sip = pose.resting && pose.cafe && agent.state === 'seatIdle'
     cup.visible = sip
@@ -161,9 +162,10 @@ export function character(k: Workshop, g: T.Group, a: Actor): Animator {
     if (selected && close) {
       if (greetStart < 0) greetStart = t
     } else greetStart = -1
-    const elapsed = greetStart < 0 ? 10 : t - greetStart
-    const wave =
-      human && walk < 0.3 && !pose.side
+    const elapsed = pose.side ? greeting.local : greetStart < 0 ? 10 : t - greetStart
+    const wave = pose.side
+      ? greeting.wave
+      : human && walk < 0.3 && !sip
         ? T.MathUtils.smootherstep(elapsed, 0.09, 0.65) * (1 - T.MathUtils.smootherstep(elapsed, 1.56, 2.2))
         : 0
     const read = working && t % 8.3 < 6.55 && elapsed > 2.32
@@ -177,6 +179,7 @@ export function character(k: Workshop, g: T.Group, a: Actor): Animator {
     body.rotation.y = 0.102 * step
     body.rotation.z = 0.034 * step - 0.067 * reach * pose.side
     body.rotation.x = 0.234 * Math.sin(up * Math.PI) + 0.022 + 0.039 * active + 0.014 * Math.sin(t * 1.38)
+    body.rotation.x += 0.18 * nod + 0.085 * grasp
     head.rotation.order = 'YXZ'
     head.rotation.y =
       up * 0.141 * Math.cos(t * 0.73) +
@@ -193,23 +196,24 @@ export function character(k: Workshop, g: T.Group, a: Actor): Animator {
     head.rotation.z = 0.065 * Math.sin(t * 0.91) + lookUp * 0.086
     if (pose.side) {
       head.rotation.y = pose.side * (0.13 + 0.092 * reach)
-      head.rotation.x = -0.036 - 0.053 * contact + bend
-      head.rotation.z = -pose.side * (0.074 + 0.106 * contact)
+      head.rotation.x = -0.036 - 0.053 * contact + bend + 0.32 * nod - 0.06 * shake
+      head.rotation.z = -pose.side * (0.074 + 0.106 * contact + 0.089 * wave)
     }
     if (locks) {
       locks.rotation.z = -head.rotation.z * 0.52
-      locks.rotation.x = 0.048 * breath + hop * 0.473 - bend
+      locks.rotation.x = 0.048 * breath + hop * 0.473 - bend - 0.11 * nod
     }
     face?.(
       Math.round(blink * 4) / 4,
       active > 0.6 ? 11 : Math.sin(t * 1.23) > 0.7 ? -8 : 0,
-      lookUp > 0.5 || reach > 0.49 ? 32 : 8,
+      lookUp > 0.5 || reach + nod + grasp + wave > 0.49 ? 32 : 8,
     )
     lids.forEach((e) => {
       e.scale.y = 0.104 - 0.088 * blink
     })
     fingers.forEach((p, j) => {
-      p.position.x = (j - 1.5) * (0.044 + wave * 0.017)
+      p.position.x = (j - 1.5) * (0.044 + wave * 0.017 - 0.006 * grasp)
+      p.rotation.x = grasp * 0.71
       p.rotation.y = (j - 1.5) * wave * 0.143
     })
     arms.forEach((elbow, i) => {
@@ -224,7 +228,7 @@ export function character(k: Workshop, g: T.Group, a: Actor): Animator {
         lift,
       )
       elbow.rotation.y = (1 - lift) * ((i ? -0.375 : 0.375) + 0.052 * active * Math.sin(t * 4.42 + i))
-      elbow.rotation.z = 0.065 * Math.sin(t * 1.61 + i) + lift * (0.412 + 0.178 * Math.sin(13 * elapsed))
+      elbow.rotation.z = 0.065 * Math.sin(t * 1.61 + i) + lift * (0.412 + 0.34 * Math.sin(10 * elapsed))
       elbow.position.y = 0.363 + lift * 0.147
       elbow.position.x = (i ? 0.469 : -0.469) - lift * 0.119
       elbow.position.y -= 0.167 * lowered
@@ -238,17 +242,42 @@ export function character(k: Workshop, g: T.Group, a: Actor): Animator {
         elbow.position.x = 0.516 - 0.17 * drink
       }
       const side = i ? 1 : -1
-      if (pose.side === side && reach > 0) {
+      if (i === 0 && grasp > 0) {
+        // Both right hands follow the same world-space height, independent of
+        // breathing and the two characters' opposite facing directions.
+        const inverse = body.quaternion
+          .clone()
+          .invert()
+          .multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), -pose.yaw))
+        const palm = new T.Vector3(
+          pose.side * 0.92,
+          1.54 + 0.106 * shake - body.position.y,
+          pose.side * 0.064,
+        ).applyQuaternion(inverse)
+        const direction = new T.Vector3(pose.side, 0.16 + shake * 0.12, -pose.side * 0.41)
+          .normalize()
+          .applyQuaternion(inverse)
+        elbow.position.lerp(palm.addScaledVector(direction, -0.56), grasp)
+        const wrist = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), direction)
+        wrist.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), -1.34))
+        elbow.quaternion.slerp(wrist, grasp)
+      } else if (pose.side === side && reach > 0) {
         // Both palms aim at the same point in world space, compensating for
         // the facing angle, lean and independent breathing of each actor.
-        const target = new T.Vector3(side * 0.851, 2.24, 0.17).applyAxisAngle(new T.Vector3(0, 1, 0), -pose.yaw)
+        const target = new T.Vector3(side * 0.851, 2.24, 0.17).applyAxisAngle(
+          new T.Vector3(0, 1, 0),
+          -pose.yaw,
+        )
         // Give the fingertips room to turn upright before contact.
         target.x -= side * 0.59 * Math.sin(Math.PI * reach)
         target.y -= body.position.y - bounce
         target.applyQuaternion(body.quaternion.clone().invert())
         const direction = new T.Vector3(side * 0.079, 0.973, 0.223).normalize()
         elbow.position.lerp(target.addScaledVector(direction, -0.557), reach)
-        elbow.quaternion.slerp(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), direction), reach)
+        elbow.quaternion.slerp(
+          new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), direction),
+          reach,
+        )
       }
       const shoulder = new T.Vector3(side * 0.355, 0.626, 0)
       const upper = sleeves[i]

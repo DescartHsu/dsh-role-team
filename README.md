@@ -17,7 +17,7 @@
   <p>
     <a href="https://www.npmjs.com/package/@descart/dsh-role-team"><img src="https://img.shields.io/npm/v/@descart/dsh-role-team?style=flat-square&amp;color=4b6fff" alt="npm version" /></a>
     <img src="https://img.shields.io/badge/DSH-0.4.x-4D6BFE?style=flat-square" alt="DeepSeek Harness compatibility" />
-    <img src="https://img.shields.io/badge/tests-1%2C412%20passing-10b981?style=flat-square" alt="1,412 passing unit tests" />
+    <img src="https://img.shields.io/badge/tests-1%2C419%20passing-10b981?style=flat-square" alt="1,419 passing unit tests" />
     <a href="https://github.com/DescartHsu/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/DescartHsu/dsh-role-team?style=flat-square" alt="GitHub stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangjiaxinGZS/dsh-role-team?style=flat-square" alt="MIT License" /></a>
     <!-- Uncomment after awesome-dsh-plugin PR is merged:
@@ -40,7 +40,7 @@ This fork tracks [upstream 0.7.1 and its follow-up fix](https://github.com/Zhang
 ![dsh-role-team multi-column federated workbench with live org tree and team panels](docs/assets/en/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.9.4
+dsh plugin --profile desktop add @descart/dsh-role-team@0.9.5
 ```
 
 ### Backup and restore
@@ -66,9 +66,11 @@ Search by member name and press Enter to reveal a folded branch or cycle through
 
 ### Team office
 
-Choose a team and open **Office** in the workbench. Select a desk to see its current task, then open the member’s existing chat. Each floor seats six. Status counters cycle through active members and outstanding approvals or replies. Moving envelopes indicate live delegations on this floor. Animations do not initiate model requests or approvals.
+Choose a team and open **Office** in the workbench. Both the pixel and 3D views place one desk per member, including the leader, with up to 20 members per floor. Desks rearrange when members join or leave. For teams larger than six, use the member count to find anyone across floors. Select a desk to see its current task and open that member’s existing chat. Status counters cycle through active members and outstanding approvals or replies. Moving envelopes indicate live delegations on this floor.
 
-Use the area selector to visit the desks, coffee bar and sofas, meeting rooms, balcony, library, sky garden and discussion area. Choose **Pan** or hold Shift while dragging to move around. Double-click to reset the current shot. Only active work or background jobs keep members seated. Idle members roam, and pairs of idle built-in characters can jump and high-five. This is local animation and does not send agent messages.
+Use the area selector to visit the desks, coffee bar and sofas, meeting rooms, balcony, library, sky garden and discussion area. Choose **Pan** or hold Shift while dragging to move around. Double-click to reset the current shot. Only active work or background jobs keep members seated. In 3D, idle members can walk over to a colleague, wave, shake hands, nod or jump for a high five. A task or approval interrupts the greeting. These local animations never send messages or trigger model calls.
+
+Custom GLB models can include **Wave**, **Nod**, **Handshake** and **HighFive** clips. Both participants need a matching animation for contact gestures. Models without compatible clips can acknowledge a greeting with a small bow.
 
 For a custom character, select a member in 3D, choose **Customize office**, import a single uncompressed GLB 2.0 file up to 8 MiB with embedded PNG/JPEG textures, preview it and save. Use a forward-facing (+Z), upright (+Y) model with in-place **Idle**, **Walk** and **Sit** (or **Typing**) clips. Missing clips fall back to a still pose, bouncing travel or standing work. Imported models use their own clips. Restoring the built-in character preserves the previous style and portrait. Models stay in the plugin's team storage.
 
@@ -251,7 +253,7 @@ Each of the 7 mechanisms below was engineered from real failure modes surfaced d
 
 ## Benchmarks & Honest Scope
 
-All numbers below come from isolated-host runs with deterministic external graders and independent re-judging (`0` cherry-picking), backed by **1,412** passing automated tests with **3** skipped (53 test files). Raw ledgers, failure breakdowns, and reproduction scripts live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+All numbers below come from isolated-host runs with deterministic external graders and independent re-judging (`0` cherry-picking), backed by **1,419** passing automated tests with **3** skipped (53 test files). Raw ledgers, failure breakdowns, and reproduction scripts live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
 ### A. Multi-Layer Topology Scaling
 
@@ -313,7 +315,7 @@ There is no universal topology (forcing 3 layers onto 12 independent tasks slowe
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.4.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.5.tgz
 ```
 
 Set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. The plugin applies the folder on your next question, including chats in legacy automatic sandboxes. Start a new chat if a legacy conversation already has a different custom directory. The model receives a partial file listing and relevant text excerpts. PDF and Office documents require available document tools. Clear the field to give each new session its own folder.
@@ -331,7 +333,7 @@ Use model assignment in the team workbench to route members to different models 
 Verified with DSH `0.4.0-rc.1`, `0.4.0-rc.2` and `0.4.1-alpha.1`. The host accepts later 0.4.x builds within the range. Recheck API compatibility on new releases. Update the active profile on the host and restart DSH. Keep the role library in place. To test another DSH release, pass its CLI entry point as the optional second argument below. The check needs pnpm and uses a temporary profile, synthetic roles and a loopback MQTT broker with no model calls.
 
 ```sh
-npm run check:host -- ./descart-dsh-role-team-0.9.4.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
+npm run check:host -- ./descart-dsh-role-team-0.9.5.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
 ```
 
 ### Coaching activity (0.7.0-dsh04.8)

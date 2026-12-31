@@ -5,7 +5,8 @@ import { type Relay, stops, choreography } from './relay.js'
 import { parseRig } from './rig.js'
 import { interior } from './interior.js'
 import { character, type Animator } from './character.js'
-import { type Commute, deskPitch, rowPitch, pathFor, type Pose } from './commute.js'
+import { type Commute, pathFor, type Pose } from './commute.js'
+import { layout } from './layout.js'
 import { workshop, brass, ink, ivory, aqua, coral } from './workshop.js'
 import type { View } from './scene.js'
 
@@ -17,14 +18,13 @@ export function studio(
   relay: Relay,
   redraw: () => void,
   failed: () => void,
+  close = false,
 ) {
-  const k = workshop()
+  const large = view.actors.length > 6 && !close
+  const k = workshop(large)
   const { group, box, ball, shade, plant, stroke, tube, ring } = k
-  const cols = portrait ? 2 : 3,
-    rows = 6 / cols
-  const span = cols * deskPitch + 1.35,
-    w = span + 2 * wing,
-    d = rows * rowPitch + 2.88
+  const { rows, desks, span, d } = layout(view.actors.length, portrait)
+  const w = span + 2 * wing
   const { room, wood, frame, rim, trim } = interior(k, scene, view, w, d + gallery)
   room.position.z = -gallery / 2
   const annex = group(room, 0, 0, gallery / 2)
@@ -35,44 +35,13 @@ export function studio(
   const callbacks: (() => void)[] = []
   const stations: T.Group[] = []
   const material = view.room === 'orbit' ? '#505984' : view.room === 'forest' ? '#82aa89' : '#89bdc2'
-  for (let i = 0; i < 6; i++) {
+  for (const [i, { x, z }] of desks.entries()) {
     const a = view.actors[i]
-    const col = !portrait && i < 2 && view.actors.length !== 2 ? 1 - i : i % cols
-    const x = (col - (cols - 1) / 2) * deskPitch - 0.51,
-      z = (Math.floor(i / cols) - (rows - 1) / 2) * rowPitch + 0.56
     const g = group(scene, x, 0, z)
-    const fixed = group(g)
+    // Batch identical desk parts across the room in overview. The portrait
+    // lens needs each desk attached to its own independently visible station.
+    const fixed = large ? group(annex, x, 0, z) : group(g)
     stations.push(g)
-    if (!a) {
-      if (i % 2 === 0) {
-        tube(fixed, [0, 0.064, 0], 1.499, 0.037, material)
-        for (const sx of [-1.02, 1.02]) {
-          tube(fixed, [sx, 0.344, 0], 0.403, 0.526, frame, 0.36)
-          tube(fixed, [sx, 0.629, 0], 0.414, 0.118, ivory)
-          shade(fixed, [sx, 0.09, 0], 0.656, 0.59)
-        }
-        tube(fixed, [0, 0.42, 0], 0.14, 0.67, rim)
-        tube(fixed, [0, 0.805, 0], 0.761, 0.119, trim)
-        plant(fixed, 0, 0.871, 0, 0.61, coral)
-      } else {
-        shade(fixed, [0, 0.045, 0], 1.87, 1.25)
-        box(fixed, [0, 0.399, 0], [2.914, 0.561, 1.317], frame, 0.225)
-        box(fixed, [0, 0.917, -0.487], [2.84, 1.143, 0.419], frame, 0.194)
-        for (const sx of [-1.27, 1.27]) {
-          box(fixed, [sx, 0.759, 0], [0.387, 0.581, 1.227], frame, 0.179)
-          box(fixed, [sx * 0.448, 0.671, 0.117], [1.088, 0.26, 1.011], material, 0.128)
-          box(
-            fixed,
-            [sx * 0.583, 1.107, -0.106],
-            [0.643, 0.635, 0.238],
-            sx < 0 ? '#ffab57' : coral,
-            0.116,
-          ).rotation.z = sx * 0.216
-        }
-      }
-      k.batch(fixed)
-      continue
-    }
     anchors.set(a.id, new T.Vector3(x, 0.755, z + 1.345))
     const active = box(g, [0, 0.067, 0], [3.505, 0.05, 2.99], '!' + aqua, 0.022)
     box(fixed, [0, 0.09, 0], [3.432, 0.056, 2.908], material, 0.027)
@@ -126,7 +95,13 @@ export function studio(
         ['!#ff7168', '!#ffcd73', '!#73e2c6'][j],
       )
     const bars = Array.from({ length: 4 }, (_, j) =>
-      box(g, [0.817, 1.635 - 0.089 * j, 0.878], [0.562, 0.031, 0.018], j === 1 ? '!#ffbd76' : '!#6ce3d7', 0.009),
+      box(
+        g,
+        [0.817, 1.635 - 0.089 * j, 0.878],
+        [0.562, 0.031, 0.018],
+        j === 1 ? '!#ffbd76' : '!#6ce3d7',
+        0.009,
+      ),
     )
     for (const bar of bars) bar.rotation.y = -0.45
     if (i % 2 === 0) plant(fixed, -1.218, 1.022, 0.89, 0.57)
@@ -137,7 +112,7 @@ export function studio(
       tube(mug, [0, 0.279, 0], 0.126, 0.01, '#8b4f39')
       shade(mug, [0, 0.004, 0], 0.277, 0.261)
     }
-    k.batch(fixed)
+    if (!large) k.batch(fixed)
     const traveler = group(g)
     const builtIn = group(traveler)
     const move = character(k, builtIn, a)
@@ -216,7 +191,7 @@ export function studio(
     ball(burst, [0, 0, 0], [0.044, 0.091, 0.047], i % 2 ? '!#ffc448' : '!#fff1aa'),
   )
 
-  const couriers = Array.from({ length: 6 }, () => {
+  const couriers = Array.from({ length: desks.length }, () => {
     const letter = group(scene)
     box(letter, [0, 0, 0], [0.45, 0.304, 0.083], '!#ffdf86', 0.039)
     stroke(
@@ -245,9 +220,11 @@ export function studio(
       const goals = stops(places.slice(0, state.actors.length), span, d, t)
       relay.plan(state.actors, places, goals, poses, dt, paused)
       const pair = relay.pair
-      const beat = choreography(pair?.elapsed ?? -1).beatTime
+      const beat = choreography(pair?.elapsed ?? -1, pair?.greeting).beatTime
       burst.visible =
-        beat >= 0 && beat < 0.38 && (!focus || state.selected === pair?.left || state.selected === pair?.right)
+        beat >= 0 &&
+        beat < 0.38 &&
+        (!focus || state.selected === pair?.left || state.selected === pair?.right)
       if (pair && burst.visible) {
         burst.position.set(pair.center.x, 2.49, pair.center.z + 0.31)
         sparks.forEach((star, i) => {

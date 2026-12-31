@@ -1,10 +1,11 @@
 import * as T from 'three'
 import { type Workshop, ivory, ink, brass, aqua, coral } from './workshop.js'
 import { commons } from './commons.js'
-import { rowPitch, crossing } from './commute.js'
+import { crossing } from './commute.js'
+import { rowCenter } from './layout.js'
 
-export const wing = 6.47,
-  deck = 6.18
+export const wing = 7.1,
+  deck = 7.2
 export type Zone = 'overview' | 'desks' | 'cafe' | 'meeting' | 'terrace' | 'library' | 'garden' | 'forum'
 export function rooms(
   k: Workshop,
@@ -46,12 +47,12 @@ export function rooms(
     mesh(p, [x, y, z], mat, 'sign' + size, () => new T.PlaneGeometry(size, size / 4))
   }
   for (let j = 0; j < rows; j++) {
-    const z = (j - (rows - 1) / 2) * rowPitch + 0.56
+    const z = rowCenter(j, rows)
     const aisle = z + crossing
     // The runner marks an uninterrupted walkway through the side rooms.
-    box(room, [0, 0.05, aisle], [w - 0.57, 0.025, 2.124], night ? '#384c76' : '#e1bc97')
+    box(room, [0, 0.05, aisle], [w - 0.57, 0.025, 2.6], night ? '#384c76' : '#e1bc97')
     for (const s of [-1, 1]) {
-      box(room, [0, 0.066, aisle + s * 0.99], [w - 0.6, 0.009, 0.033], ivory)
+      box(room, [0, 0.066, aisle + s * 1.22], [w - 0.6, 0.009, 0.033], ivory)
       box(room, [s * edge, 0.41, z], [0.151, 0.762, 3.09], frame, 0.071)
       for (const q of [-1, 1]) box(room, [s * edge, 1.43, z + q * 1.49], [0.082, 2.804, 0.084], brass, 0.033)
       box(room, [s * edge, 1.712, z], [0.033, 2.05, 2.98], glass)
@@ -60,8 +61,9 @@ export function rooms(
     }
     const cafe = group(room, -edge - wing / 2, 0, z)
     const meeting = group(room, edge + wing / 2, 0, z)
-    box(cafe, [0, 0.071, -0.163], [6.087, 0.046, 4.04], '#e19e78', 0.023)
-    box(meeting, [0, 0.07, -0.11], [6.107, 0.043, 4.034], '#9ebfc0', 0.021)
+    const nook = j > 0 && j % 2 === 0
+    box(cafe, [0, 0.071, -0.163], [6.56, 0.046, 4.04], nook ? '#89b799' : '#e19e78', 0.023)
+    box(meeting, [0, 0.07, -0.11], [6.56, 0.043, 4.034], nook ? '#e9b577' : '#9ebfc0', 0.021)
     for (const s of [-1, 1]) {
       plant(cafe, 2.63 * s, 0.112, -1.143, 1.2)
       plant(meeting, 2.56 * s, 0.112, -1.207, 1.269)
@@ -69,7 +71,8 @@ export function rooms(
     const counter = j === 0
     if (counter) {
       box(cafe, [0, 1.625, -1.584], [4.28, 3.122, 0.261], coffee, 0.117)
-      for (let n = 0; n < 19; n++) box(cafe, [(n - 9) * 0.217, 1.65, -1.418], [0.134, 3.057, 0.071], rim, 0.031)
+      for (let n = 0; n < 19; n++)
+        box(cafe, [(n - 9) * 0.217, 1.65, -1.418], [0.134, 3.057, 0.071], rim, 0.031)
       box(cafe, [0, 2.717, -1.321], [3.151, 0.77, 0.141], ink, 0.066)
       panel(cafe, 0, 2.716, -1.236, 'COFFEE', 2.795, ink)
       box(cafe, [0, 0.616, -0.502], [4.039, 1.056, 1.373], frame, 0.114)
@@ -91,6 +94,32 @@ export function rooms(
         tube(cafe, [x, 0.133, 0.984], 0.314, 0.067, brass)
         tube(cafe, [x, 0.852, 0.984], 0.344, 0.18, coral)
       }
+    } else if (nook) {
+      // A reading corner across from a small brainstorming table.
+      box(cafe, [0, 1.13, -1.58], [3.77, 2.08, 0.39], frame, 0.09)
+      for (let row = 0; row < 2; row++) {
+        const y = 0.64 + row * 0.74
+        box(cafe, [0, y, -1.29], [3.83, 0.09, 0.43], wood)
+        for (let n = 0; n < 16; n++) {
+          const h = 0.42 + ((n + row) % 4) * 0.061
+          box(
+            cafe,
+            [(n - 7.5) * 0.22, y + h / 2 + 0.05, -1.28],
+            [0.2, h, 0.33],
+            [coral, ivory, ink, brass, aqua][(n + row * 3) % 5],
+          )
+        }
+      }
+      for (const s of [-1, 1]) {
+        const chair = group(cafe, s * 1.52, 0, 0.47)
+        chair.rotation.y = -s * 0.72
+        box(chair, [0, 0.44, 0], [1.48, 0.7, 1.37], frame, 0.25)
+        box(chair, [0, 1.04, -0.53], [1.44, 1.11, 0.4], frame, 0.18)
+        box(chair, [0, 0.91, 0.09], [1.38, 0.27, 1.02], ivory, 0.12)
+      }
+      tube(cafe, [0, 0.45, 0.54], 0.19, 0.72, rim)
+      tube(cafe, [0, 0.84, 0.54], 0.65, 0.1, ivory)
+      plant(cafe, 0, 0.89, 0.54, 0.5, coral)
     } else {
       box(cafe, [0, 0.513, -0.607], [3.665, 0.775, 1.602], frame, 0.224)
       box(cafe, [0, 1.074, -1.217], [3.714, 1.533, 0.404], frame, 0.192)
@@ -113,6 +142,25 @@ export function rooms(
     box(meeting, [0, 1.982, -1.361], [3.457, 1.693, 0.141], ivory, 0.064)
     if (!j) {
       panel(meeting, 0, 1.976, -1.267, 'MEETING', 3.144, frame)
+    } else if (nook) {
+      for (let n = 0; n < 8; n++) {
+        const x = ((n % 4) - 1.5) * 0.7
+        box(
+          meeting,
+          [x, n < 4 ? 2.32 : 1.68, -1.247],
+          [0.49, 0.45, 0.044],
+          [coral, brass, frame, aqua][(n + j) % 4],
+        ).rotation.z = Math.sin(n) * 0.17
+      }
+      tube(meeting, [0, 0.52, 0.2], 0.31, 0.98, frame)
+      tube(meeting, [0, 1.06, 0.2], 1.06, 0.17, ivory)
+      for (const s of [-1, 1]) {
+        for (const z of [-0.52, 0.91]) {
+          tube(meeting, [s * 1.34, 0.37, z], 0.35, 0.57, frame)
+          tube(meeting, [s * 1.34, 0.7, z], 0.41, 0.16, coral)
+        }
+      }
+      continue
     } else {
       for (let n = 0; n < 6; n++) {
         box(
@@ -137,7 +185,13 @@ export function rooms(
   const terrace = group(room, 0, 0, d / 2 + deck / 2)
   box(terrace, [0, -0.341, 0], [w + 0.196, 0.648, deck + 0.125], frame, 0.156)
   for (let i = 0; i < 11; i++)
-    box(terrace, [0, -0.017, ((i - 5) * deck) / 11], [w, 0.124, deck / 11 - 0.014], i % 2 ? wood : patio, 0.035)
+    box(
+      terrace,
+      [0, -0.017, ((i - 5) * deck) / 11],
+      [w, 0.124, deck / 11 - 0.014],
+      i % 2 ? wood : patio,
+      0.035,
+    )
   for (let i = 0; i <= 12; i++) {
     const x = (i / 12 - 0.5) * (w - 0.16)
     box(terrace, [x, 0.608, deck / 2 - 0.063], [0.062, 1.174, 0.06], brass)

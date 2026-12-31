@@ -240,8 +240,9 @@ export function station(
   })
   const drawPerson = () =>
     p.at(
-      -8 + Math.round((pose.x + 0.27) * 24),
-      -35 + Math.round(-pose.standing * 10 + (pose.z + 0.515) * 13 + pose.walk * Math.sin(pose.stride * 2) * 1.7),
+      -8 + Math.round((pose.x + 0.27) * 20),
+      -35 +
+        Math.round(-pose.standing * 10 + (pose.z + 0.515) * 13 + pose.walk * Math.sin(pose.stride * 2) * 1.7),
       () => {
         if (pose.standing > 0.6) p.ellipse(0, 26, 15, 3, '#2814323f')
         person(p, actor, t, pose)
@@ -299,59 +300,5 @@ export function station(
         }
       } else for (let i = 0; i < 3; i++) b(-5 + i * 5, -1 + Math.round(Math.sin(t * 4 - i)), 2, 2, ink)
     })
-  }
-}
-
-export function lounge(p: Pixels, index: number) {
-  const b = p.box.bind(p)
-  p.ellipse(0, -2, 48, 9, '#592e513f')
-  if (index % 3 === 1) {
-    // Round meeting table
-    for (const x of [-28, 28]) {
-      p.round(x - 10, -31, 20, 29, ink, 4)
-      p.round(x - 8, -29, 16, 24, '#527489', 3)
-      b(x - 7, -24, 14, 2, '#8bb8be')
-    }
-    b(-6, -20, 12, 21, ink)
-    b(-4, -19, 8, 17, oak)
-    b(-13, 0, 26, 3, ink)
-    p.ellipse(0, -17, 30, 10, ink)
-    p.ellipse(0, -20, 30, 10, ink)
-    p.ellipse(0, -20, 28, 8, honey)
-    plant(p, 0, -22, true)
-    mug(p, -15, -18, cream)
-    mug(p, 15, -17, mint)
-  } else if (index % 3 === 2) {
-    plant(p, 26, -3)
-    p.round(-32, -56, 46, 61, ink, 2)
-    b(-30, -54, 42, 57, '#73455a')
-    for (let i = 0; i < 2; i++) {
-      const x = -28 + i * 20
-      b(x, -51, 18, 31, '#cbe3d2')
-      for (let j = 0; j < 3; j++) {
-        b(x, -31 + j * 4, 18, 1, '#715874')
-        b(x + 2 + j * 5, -47 + j * 3, 3, 6, [oak, '#388688', '#d56e61'][j])
-      }
-      b(x, -18, 18, 18, '#9e5b59')
-      b(x + 3, -15, 12, 2, honey)
-    }
-    b(-13, -44, 2, 13, ink)
-    b(-5, -44, 2, 13, ink)
-    plant(p, -19, -56, true)
-  } else {
-    p.round(-43, -38, 86, 39, ink, 5)
-    for (const x of [-40, 1]) {
-      p.round(x, -36, 39, 27, '#378487', 3)
-      b(x + 3, -35, 31, 3, '#67bec1')
-      p.round(x, -15, 39, 12, '#58aba9', 2)
-      b(x + 2, -14, 35, 2, '#7ecbc2')
-    }
-    for (const x of [-46, 34]) {
-      p.round(x, -23, 13, 25, ink, 2)
-      p.round(x + 2, -21, 9, 21, '#397481')
-    }
-    p.round(-32, -28, 16, 17, '#fcc365')
-    b(-29, -24, 10, 2, cream)
-    p.round(15, -26, 13, 15, '#f4906c')
   }
 }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clipKind, inspectModel, type MotionClip } from '../../../shared/office-model.js'
+import { choreography, greetingDuration } from './relay.js'
 import type { Pose } from './commute.js'
 export async function parseRig(bytes: Uint8Array) {
   inspectModel(bytes)
@@ -43,7 +44,12 @@ export async function parseRig(bytes: Uint8Array) {
     })
     root.removeFromParent()
   }
-  if (!Number.isFinite(size.length()) || !Number.isFinite(center.length()) || size.y < 0.0001 || size.y > 10000) {
+  if (
+    !Number.isFinite(size.length()) ||
+    !Number.isFinite(center.length()) ||
+    size.y < 0.0001 ||
+    size.y > 10000
+  ) {
     dispose()
     throw Error('Empty GLB')
   }
@@ -77,8 +83,10 @@ export async function parseRig(bytes: Uint8Array) {
     dispose,
     seated: actions.has('sit'),
     update(p: Pose, dt: number) {
+      const greeting = p.beat >= 0 ? p.greeting : undefined
+      const gesture = greeting && (actions.get(greeting) ?? actions.get('nod'))
       const key: MotionClip = p.walk > 0.12 ? 'walk' : p.away < 0.46 ? 'sit' : 'idle'
-      const next = actions.get(key) ?? actions.get('idle')
+      const next = gesture ?? actions.get(key) ?? actions.get('idle')
       if (next !== active) {
         if (dt === 0) {
           mixer.stopAllAction()
@@ -89,6 +97,13 @@ export async function parseRig(bytes: Uint8Array) {
         }
         active = next
       }
+      // Sample a single greeting on the pair clock, including when the user
+      // enters close-up or pauses halfway through a handshake.
+      if (gesture) {
+        gesture.paused = true
+        gesture.time = gesture.getClip().duration * Math.min(1, p.beat / greetingDuration)
+      }
+      root.rotation.x = greeting && !gesture ? 0.113 * choreography(p.beat, 'nod', p.side).nod : 0
       mixer.update(dt)
       if (!actions.has('walk')) {
         root.rotation.z = p.walk * 0.063 * Math.sin(p.stride)

@@ -111,7 +111,8 @@ function Scene({ grid, view, paused }: { grid: Plan; view: View; paused: boolean
 
 const working = (m: Member) =>
   m.state === 'seatWorking' || m.state === 'seatBackgroundJob' || m.state === 'seatDelegated'
-const waiting = (m: Member) => m.state === 'seatApproval' || m.state === 'seatUnread' || m.state === 'resetting'
+const waiting = (m: Member) =>
+  m.state === 'seatApproval' || m.state === 'seatUnread' || m.state === 'resetting'
 
 export function OfficeView({
   members,
@@ -191,7 +192,8 @@ export function OfficeView({
           : m.mesh
         : undefined,
       sheet: three ? undefined : sheets.get(m.id),
-      figure: editing?.seatId === m.id && editing.figure !== undefined ? (editing.figure ?? undefined) : m.figure,
+      figure:
+        editing?.seatId === m.id && editing.figure !== undefined ? (editing.figure ?? undefined) : m.figure,
       lead: m.lead,
       state: m.state,
       skin: styleSeed(m.id),
@@ -239,6 +241,29 @@ export function OfficeView({
           <Glyph name="people" />
           {members.length}
           <span>{t('members')}</span>
+          {members.length > 6 && !editing && (
+            <>
+              <Glyph name="next" />
+              <select
+                aria-label={t('officeLocate')}
+                title={t('officeLocate')}
+                value=""
+                onChange={(e) => {
+                  onSelect(e.target.value)
+                  if (three) setClose(true)
+                }}
+              >
+                <option disabled value="">
+                  {t('officeLocate')}
+                </option>
+                {members.map((m, i) => (
+                  <option value={m.id} key={m.id}>
+                    {i + 1} · {m.name} · {details(m)}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
         </div>
         <button
           type="button"
@@ -287,7 +312,9 @@ export function OfficeView({
             </button>
           )}
           {icon(night ? 'sun' : 'moon', t(night ? 'officeDay' : 'officeNight'), () => setNight(!night))}
-          {icon(paused ? 'play' : 'pause', t(paused ? 'officePlay' : 'officePause'), () => setPaused(!paused))}
+          {icon(paused ? 'play' : 'pause', t(paused ? 'officePlay' : 'officePause'), () =>
+            setPaused(!paused),
+          )}
           {icon(expanded ? 'shrink' : 'expand', t(expanded ? 'officeShrink' : 'officeExpand'), () =>
             setExpanded(!expanded),
           )}
@@ -312,7 +339,9 @@ export function OfficeView({
         <div
           className="rt-bay-room"
           style={
-            three ? { width, height } : { width: Math.floor(grid.w * scale), height: Math.floor(grid.h * scale) }
+            three
+              ? { width, height }
+              : { width: Math.floor(grid.w * scale), height: Math.floor(grid.h * scale) }
           }
         >
           {three ? (
@@ -387,7 +416,9 @@ export function OfficeView({
               </button>
             </div>
           )}
-          {three && <span className="rt-bay-tip">{t(pan && !close ? 'officePanTip' : 'officeOrbitTip')}</span>}
+          {three && (
+            <span className="rt-bay-tip">{t(pan && !close ? 'officePanTip' : 'officeOrbitTip')}</span>
+          )}
         </div>
       </div>
       {member && !editing && (

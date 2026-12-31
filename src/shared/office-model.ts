@@ -3,8 +3,14 @@
 export const maxModelBytes = 8 * 1024 * 1024
 export const partLength = 256 * 1024
 export const maxParts = Math.ceil((Math.ceil(maxModelBytes / 3) * 4) / partLength)
-export type MotionClip = 'idle' | 'walk' | 'sit'
+export const greetings = ['highFive', 'wave', 'handshake', 'nod'] as const
+export type Greeting = (typeof greetings)[number]
+export type MotionClip = 'idle' | 'walk' | 'sit' | Greeting
 export function clipKind(name: string): MotionClip | undefined {
+  if (/hand[ _-]*shake|shak(?:e|ing)[ _-]*hands|握手/i.test(name)) return 'handshake'
+  if (/high[ _-]*five|击掌/i.test(name)) return 'highFive'
+  if (/wav(?:e|ing)|挥手|招手/i.test(name)) return 'wave'
+  if (/nod(?:ding)?(?:$|[ _.|-])|点头/i.test(name)) return 'nod'
   if (/sitting|seated|typing|sit(?:$|[ _.|-])|desk|work|坐|打字/i.test(name)) return 'sit'
   if (/walk|stride|步行|走路|行走/i.test(name)) return 'walk'
   if (/idle|standing|breathing|stand$|待机|站立/i.test(name)) return 'idle'

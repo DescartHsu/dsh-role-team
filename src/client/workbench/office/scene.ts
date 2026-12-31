@@ -1,23 +1,29 @@
 import { Commute, pathFor } from './commute.js'
+import { layout } from './layout.js'
 import { Pixels, paintRoom, ink, cream, mint, type Point } from './room.js'
-import { station, lounge, type Actor } from './sprites.js'
+import { station, type Actor } from './sprites.js'
 import type { OfficeLook } from '../../../shared/index.js'
 
 export type Link = { from: string; to: string }
-export type View = { actors: Actor[]; links: Link[]; selected: string; night: boolean; room: OfficeLook['room'] }
-export const capacity = 6
+export type View = {
+  actors: Actor[]
+  links: Link[]
+  selected: string
+  night: boolean
+  room: OfficeLook['room']
+}
+export { capacity } from './layout.js'
 export function plan(width: number, height: number, count: number) {
   const portrait = width / Math.max(1, height) < 1.23
-  const columns = portrait ? 2 : 3
-  const h = portrait ? 376 : 280
+  const floor = layout(count, portrait)
+  const { columns, rows } = floor
+  const h = 88 + 96 * rows
   const w =
-    2 * Math.round(Math.max(160 * columns, Math.min(202 * columns, (width * h) / Math.max(1, height))) / 2)
-  const desks = Array.from({ length: capacity }, (_, i) => {
-    const column = i % columns
-    const leadFirst = !portrait && (count === 1 || count > 2) && i < 2
-    const col = leadFirst ? 1 - column : column
-    return { x: Math.round(((col + 0.5) * w) / columns), y: 150 + Math.floor(i / columns) * 96 }
-  })
+    2 * Math.round(Math.max(170 * columns, Math.min(210 * columns, (width * h) / Math.max(1, height))) / 2)
+  const desks = floor.desks.map(({ column, row }) => ({
+    x: Math.round(((column + 0.5) * w) / columns),
+    y: 150 + row * 96,
+  }))
   return { w, h, desks }
 }
 export type Plan = ReturnType<typeof plan>
@@ -115,11 +121,9 @@ function frame(
   const positions = new Map<string, Point>()
   desks.forEach((pos, i) => {
     const a = view.actors[i]
-    if (a) positions.set(a.id, pos)
+    positions.set(a.id, pos)
     p.at(pos.x, pos.y, () =>
-      a
-        ? station(p, a, time, a.id === view.selected, view.night, pathFor(paths, a).step(a.state, dt, paused))
-        : lounge(p, i),
+      station(p, a, time, a.id === view.selected, view.night, pathFor(paths, a).step(a.state, dt, paused)),
     )
   })
   const u = (time / 24 + 0.32) % 2

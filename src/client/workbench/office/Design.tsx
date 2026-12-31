@@ -88,7 +88,11 @@ export function Design({
   function adjust(diff: Partial<OfficeFigure>) {
     update({ ...draft, figure: { ...doll, ...diff } })
   }
-  const choices = <K extends keyof OfficeLook>(key: K, title: string, options: Record<OfficeLook[K], string>) => (
+  const choices = <K extends keyof OfficeLook>(
+    key: K,
+    title: string,
+    options: Record<OfficeLook[K], string>,
+  ) => (
     <div role="group" aria-label={title}>
       <span>{title}</span>
       {(Object.keys(options) as OfficeLook[K][]).map((value) => (
@@ -155,6 +159,11 @@ export function Design({
               {t('officeMeshLoaded')} · {file.clips.includes('idle') ? 'Idle' : t('officeMeshStill')} ·{' '}
               {file.clips.includes('walk') ? 'Walk' : t('officeMeshStep')} ·{' '}
               {file.clips.includes('sit') ? 'Sit' : t('officeMeshStand')}
+              {file.clips
+                .filter((c) => c !== 'idle' && c !== 'walk' && c !== 'sit')
+                .map((c) => (
+                  <span key={c}> · {c[0].toUpperCase() + c.slice(1)}</span>
+                ))}
             </small>
           ) : (
             <small>{t('officeMeshHint')}</small>

@@ -17,7 +17,7 @@
   <p>
     <a href="https://www.npmjs.com/package/@descart/dsh-role-team"><img src="https://img.shields.io/npm/v/@descart/dsh-role-team?style=flat-square&amp;color=4b6fff&amp;label=npm" alt="npm 版本" /></a>
     <img src="https://img.shields.io/badge/DSH-0.4.x-4D6BFE?style=flat-square" alt="DeepSeek Harness 兼容版本" />
-    <img src="https://img.shields.io/badge/tests-1%2C412%20passing-10b981?style=flat-square" alt="1,412 项自动化测试通过" />
+    <img src="https://img.shields.io/badge/tests-1%2C419%20passing-10b981?style=flat-square" alt="1,419 项自动化测试通过" />
     <a href="https://github.com/DescartHsu/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/DescartHsu/dsh-role-team?style=flat-square" alt="GitHub Stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangjiaxinGZS/dsh-role-team?style=flat-square&amp;label=%E8%AE%B8%E5%8F%AF" alt="MIT 许可证" /></a>
     <!-- awesome-dsh-plugin PR 合并后取消注释：
@@ -36,7 +36,7 @@
 ![dsh-role-team 多栏联邦团队工作台：同屏并行推进多层组织、实时成员结构与四标签团队面板](docs/assets/zh/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.9.4
+dsh plugin --profile desktop add @descart/dsh-role-team@0.9.5
 ```
 
 ### 备份与恢复
@@ -62,9 +62,11 @@ dsh plugin --profile desktop add @descart/dsh-role-team@0.9.4
 
 ### 团队办公室
 
-在「团队工作台」选中团队，点击「办公室」。点工位可查看成员状态及当前任务，点「打开会话」进入已有对话。每层六个工位。点上方状态计数可跨楼层定位工作中、待审批或有新回复的成员。信封连线表示同层成员间实际存在的委派。动画不会发起模型请求或代替用户审批。
+在「团队工作台」选中团队，点击「办公室」。3D 和像素视图都按实际人数摆放工位，包含队长，每层最多 20 人。3 人摆 3 张办公桌，10 人摆 10 张，增减成员时自动重排，第 21 人起另开一层。团队超过 6 人时，点左上角成员人数可跨层定位任意成员。点工位可查看当前任务，点「打开会话」进入已有对话。上方状态计数可定位工作中、待审批或有新回复的成员。信封连线表示同层成员间实际存在的委派。
 
-左上角的区域菜单可以直达工位区、咖啡区和沙发、会议间、阳台、阅览室、空中花园和讨论区。点击「平移」或按住 Shift 拖动查看整层，双击复位。成员处理工作或后台任务时才会坐下。空闲时会沿走廊散步，两名空闲的内置人物还会相约跳起击掌。动作在本地播放，不会触发模型调用或发出消息。
+左上角的区域菜单可以直达工位区、咖啡区和沙发、会议间、阳台、阅览室、空中花园和讨论区。点击「平移」或按住 Shift 拖动查看整层，双击复位。成员处理工作或后台任务时才会坐下。在 3D 办公室里，两名空闲同事会走到一起，轮流挥手、握手、点头致意或跳起击掌。出现任务或待审批事项时互动中止。动作在本地播放，不会触发模型调用或发出消息。
+
+自定义 GLB 人物可附带 Wave（挥手）、Nod（点头）、Handshake（握手）和 HighFive（击掌）动作。握手和击掌要求双方都具备相应动作，缺少动作时可用轻微鞠躬回应。
 
 替换模型时，在 3D 视图选中成员，点「布置办公室」中的「导入 3D 模型」，预览后保存。请用不超过 8 MiB 的未压缩 GLB 2.0 单文件，内嵌 PNG 或 JPEG 贴图。推荐 Y 轴向上、正面朝 +Z，包含原地 Idle、Walk 和 Sit（或 Typing）动作。缺少相应动作时会静止待机、轻跳移动或站立工作。导入模型使用自身动作。模型按团队和工位存放在插件本地数据中，恢复内置造型会保留之前的造型和头像。
 
@@ -262,7 +264,7 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 
 ## 双判实测与诚实适用边界
 
-全部数据均产自隔离真实 DeepSeek Harness 宿主、外部确定性评测器与独立复核（零挑样本）。本版本共运行 53 个测试文件，**1,412 项通过，3 项跳过**。完整原始账本、失败样本与复现脚本见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
+全部数据均产自隔离真实 DeepSeek Harness 宿主、外部确定性评测器与独立复核（零挑样本）。本版本共运行 53 个测试文件，**1,419 项通过，3 项跳过**。完整原始账本、失败样本与复现脚本见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
 
 <p align="center">
   <img src="docs/articles/assets/fig9-layers-contrast.png" alt="单人 vs 2 层 vs 3 层 vs 4 层在 Jinja 851 与 Cookiecutter 367 上的实测对比" width="88%" />
@@ -328,7 +330,7 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.4.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.5.tgz
 ```
 
 新建角色时或在「角色设定 → 默认配置」中设置「培养工作目录」，选择角色库以外的已有文件夹。插件从下一次提问开始使用该目录，支持从旧版自动沙箱切换。旧版中已指定其他目录的会话请点「新对话」。插件会向模型提供部分文件名及相关文本摘录，PDF 和 Office 文档需由模型调用可用工具查阅。清空设置后，每次新建对话会分配独立目录。
@@ -346,7 +348,7 @@ dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.4.tgz
 已验证 DSH `0.4.0-rc.1`、`0.4.0-rc.2` 和 `0.4.1-alpha.1`。允许后续 0.4.x 版本通过宿主版本检查，具体接口仍需复测。升级时请在实际运行 DSH 的机器上更新相同配置并重启，无需删除角色库。开发者可以用下面的命令对其他版本的 DSH 做一次独立安装和启动检查。第二个参数为待测 DSH 的 CLI 脚本路径，省略时使用开发依赖。测试需要 pnpm，使用临时角色和本机 MQTT 服务，不调用模型。
 
 ```sh
-npm run check:host -- ./descart-dsh-role-team-0.9.4.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
+npm run check:host -- ./descart-dsh-role-team-0.9.5.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
 ```
 
 ### 培养会话动态（0.7.0-dsh04.8）

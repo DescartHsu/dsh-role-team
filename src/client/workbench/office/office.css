@@ -17,6 +17,10 @@
 .rt-bay footer { border-top: 1px solid #ffffff1a; min-height: 66px; }
 .rt-bay header .rt-bay-count { border-right: 1px solid #ffffff29; padding-right: 16px; gap: 6px; font-weight: 600; }
 .rt-bay header .rt-bay-count svg { color: #8db5d4; }
+.rt-bay header .rt-bay-count:has(select) { position: relative; padding: 5px 8px 5px 4px; border-radius: 6px; }
+.rt-bay header .rt-bay-count:has(select):is(:hover,:focus-within) { background: #ffffff14; outline: 1px solid var(--bay-mint); }
+.rt-bay .rt-bay-count svg:nth-of-type(2) { transform: rotate(90deg); width: 13px; }
+.rt-bay .rt-bay-count select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .rt-bay .rt-bay-tools { margin-left: auto; gap: 3px; }
 .rt-bay button {
   color: inherit; background: transparent; border: none; border-radius: 8px; min-width: 0; padding: 5px;
@@ -131,4 +135,5 @@
 
 .rt-bay [data-3d] .rt-bay-seat[data-compact]:not(:is(:focus-visible,:hover,[aria-pressed=true])) strong { display:none; }
 .rt-bay [data-3d] .rt-bay-seat[data-compact]:not(:is(:focus-visible,:hover,[aria-pressed=true])) span { padding:3px; }
+.rt-bay [data-3d] .rt-bay-seat[data-compact]:is(:focus-visible,:hover) span { max-width: 140px; flex: none; }
 .rt-bay [data-3d] .rt-bay-seat:is(:focus-visible,:hover) { z-index:1; }

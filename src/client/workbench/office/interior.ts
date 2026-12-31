@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { aqua, brass, coral, ink, ivory, type Workshop } from './workshop.js'
 import type { View } from './scene.js'
+import { gallery } from './commons.js'
 
 // Architectural cutaway. All scenery inside the deep window is geometry so the
 // skyline, furniture, lamps and character silhouettes shift at different depths.
@@ -75,7 +76,12 @@ export function interior(k: Workshop, scene: T.Scene, view: View, w: number, d: 
         night ? '!#445682' : forest ? '!#6bb299' : '!#5db6cc',
       )
     }
-    box(skyline, [0, 1.03, 0.195], [w - 0.28, 1.11, 0.12], forest ? '#72b896' : night ? '!#38578b' : '!#319cbe')
+    box(
+      skyline,
+      [0, 1.03, 0.195],
+      [w - 0.28, 1.11, 0.12],
+      forest ? '#72b896' : night ? '!#38578b' : '!#319cbe',
+    )
     if (forest) {
       for (let i = 0; i < 27; i++) {
         const g = group(skyline, span * (i - 13) * 0.034, 1.25, 0.24)
@@ -172,14 +178,24 @@ export function interior(k: Workshop, scene: T.Scene, view: View, w: number, d: 
     plant(room, side * (w / 2 - 0.53), 0.041, d / 2 - 0.59, 1.25, side === 1 ? coral : ivory)
   }
   const sunLight = new T.DirectionalLight(night ? 0xa7caff : 0xffedd5, night ? 1.45 : 1.81)
-  sunLight.position.set(-8, 20, 9)
+  const radius = Math.max(23, Math.hypot(w, d + gallery) / 2 + 1)
+  sunLight.position.set(-8, 20, 9).multiplyScalar(radius / 23)
   sunLight.castShadow = true
-  Object.assign(sunLight.shadow.camera, { left: -23, right: 23, top: 23, bottom: -23, near: 0.3, far: 62 })
+  Object.assign(sunLight.shadow.camera, {
+    left: -radius,
+    right: radius,
+    top: radius,
+    bottom: -radius,
+    near: 0.3,
+    far: radius * 3,
+  })
   sunLight.shadow.mapSize.set(1536, 1536)
   sunLight.shadow.normalBias = 0.022
   sunLight.shadow.bias = -0.00024
   scene.add(sunLight)
-  scene.add(new T.HemisphereLight(night ? 0xbacaef : 0xfff8ee, night ? 0x9d8eac : 0xffd8c1, night ? 1.45 : 1.82))
+  scene.add(
+    new T.HemisphereLight(night ? 0xbacaef : 0xfff8ee, night ? 0x9d8eac : 0xffd8c1, night ? 1.45 : 1.82),
+  )
   const fill = new T.DirectionalLight(night ? 0x89cfff : 0xc1e5ff, 1.54)
   fill.position.set(4, 3, -4)
   scene.add(fill)

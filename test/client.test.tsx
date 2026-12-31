@@ -2288,19 +2288,25 @@ it('finds hidden team members in the topology and preserves unread state until o
 it('opens the team office, follows live approvals and opens a seat on the next floor', async () => {
   installTestStorage()
   const run = { runId: 'a', title: 'Studio', status: 'active', leaderSeatId: 'lead', rootSessionId: 'lead-session' }
-  const seats = [seat('lead', null), ...Array.from({ length: 6 }, (_, i) => seat('worker' + i, 'lead'))]
+  const seats = [seat('lead', null), ...Array.from({ length: 20 }, (_, i) => seat('worker' + i, 'lead'))]
   const h = harness(vi.fn(async (method: string) => {
     if (method === 'listTeams') return [run]
     if (method === 'getTeam') return { run, seats }
     return []
   }))
-  const id = 'worker5-session' as SessionReference['sessionId']
+  const id = 'worker19-session' as SessionReference['sessionId']
   const states = new Map<typeof id, import('@deepseek-ai/dsh-client-ui-session-status/client').SessionStatus>()
   const listeners = new Set<() => void>()
   h.ui.sessionStatus = { subscribe: fn => { listeners.add(fn); return () => { listeners.delete(fn) } }, getSnapshot: () => states }
   h.mount(<Workbench roles={[]} />)
   fireEvent.click(await screen.findByText(en.ui.office))
-  expect(document.querySelectorAll('.rt-bay-seat')).toHaveLength(6)
+  expect(document.querySelectorAll('.rt-bay-seat')).toHaveLength(20)
+  fireEvent.change(screen.getByLabelText(en.ui.officeLocate), {target:{value:'worker18'}})
+  expect(document.querySelectorAll('.rt-bay-seat')[19].getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(screen.getByTitle(en.ui.officeNext))
+  expect(document.querySelectorAll('.rt-bay-seat')).toHaveLength(1)
+  fireEvent.click(screen.getByTitle(en.ui.officePrev))
+  expect(document.querySelectorAll('.rt-bay-seat')).toHaveLength(20)
   expect(screen.getByText(en.ui.officeUnavailable)).toBeTruthy()
   fireEvent.click(screen.getByTitle(en.ui.officeDesign))
   fireEvent.change(screen.getByLabelText(en.ui.officeHair),{target:{value:'buns'}})
@@ -2320,7 +2326,7 @@ it('opens the team office, follows live approvals and opens a seat on the next f
   expect(screen.getByTitle(en.ui.officePlay)).toBeTruthy()
   fireEvent.click(screen.getByTitle(en.ui.officeChat))
   expect(document.querySelector('.rt-bay')).toBeNull()
-  expect(document.querySelector('.rt-column')?.getAttribute('data-seat')).toBe('worker5')
+  expect(document.querySelector('.rt-column')?.getAttribute('data-seat')).toBe('worker19')
 })
 
 it('keeps the layout and column preference, locates members, and shows live session status', async () => {

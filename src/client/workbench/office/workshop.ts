@@ -11,7 +11,7 @@ export const coral = '#ef7965'
 export type Workshop = ReturnType<typeof workshop>
 
 // One cache per mounted office. No remote textures or other renderer globals.
-export function workshop() {
+export function workshop(distant = false) {
   const shapes = new Map<string, T.BufferGeometry>()
   const paints = new Map<string, T.Material>()
   const textures = new Set<T.Texture>()
@@ -38,7 +38,11 @@ export function workshop() {
         col,
         col.startsWith('!')
           ? new T.MeshBasicMaterial({ color: col.slice(1) })
-          : new T.MeshStandardMaterial({ color: col, roughness: 0.63, metalness: col === brass ? 0.22 : 0.015 }),
+          : new T.MeshStandardMaterial({
+              color: col,
+              roughness: 0.63,
+              metalness: col === brass ? 0.22 : 0.015,
+            }),
       )
     return paints.get(col)!
   }
@@ -56,17 +60,23 @@ export function workshop() {
       m.scale.set(...d)
       return m
     }
-    return mesh(p, pos, col, 'b' + [...d, r], () => new RoundedBoxGeometry(...d, r > 0.09 ? 3 : 1, r))
+    return mesh(
+      p,
+      pos,
+      col,
+      'b' + [...d, r],
+      () => new RoundedBoxGeometry(...d, !distant && r > 0.09 ? 3 : 1, r),
+    )
   }
   const ball = (p: T.Object3D, pos: XYZ, d: XYZ, col: Paint) => {
-    const quality = Math.max(...d) > 0.35 ? 36 : 18
+    const quality = Math.max(...d) > 0.35 ? (distant ? 21 : 36) : distant ? 12 : 18
     const m = mesh(p, pos, col, 's' + quality, () => new T.SphereGeometry(1, quality, (quality * 2) / 3))
     m.scale.set(...d)
     return m
   }
   const tube = (p: T.Object3D, pos: XYZ, r: number, h: number, col: Paint, bottom = r) => {
     const ratio = r / bottom
-    const m = mesh(p, pos, col, 't' + ratio, () => new T.CylinderGeometry(ratio, 1, 1, 32))
+    const m = mesh(p, pos, col, 't' + ratio, () => new T.CylinderGeometry(ratio, 1, 1, distant ? 16 : 32))
     m.scale.set(bottom, h, bottom)
     return m
   }

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Commute } from './commute.js'
 import { gallery } from './commons.js'
 import { Relay } from './relay.js'
+import { separateLabels } from './layout.js'
 import { wing, deck, type Zone } from './rooms.js'
 import { studio } from './studio.js'
 import { portraitLens } from './portraitLens.js'
@@ -82,6 +83,7 @@ export function Diorama({
         repaint.current?.()
       },
       modelError,
+      close,
     )
     const lens = close ? portraitLens(scene, floor.room, floor.stations) : undefined
     let azimuth = close ? -0.22 : portrait ? 0.04 : 0.091,
@@ -117,7 +119,16 @@ export function Diorama({
                     : portrait
                       ? 0.03
                       : 0.065
-        elevation = zone === 'terrace' ? 0.456 : zone === 'overview' ? (portrait ? 0.894 : 0.514) : 0.617
+        const crowded = current.current.view.actors.length > 6
+        const overview = portrait ? 0.894 : crowded ? 0.674 : 0.514
+        elevation =
+          zone === 'terrace'
+            ? 0.456
+            : zone === 'overview'
+              ? overview
+              : zone === 'desks' && crowded
+                ? 0.754
+                : 0.617
         lastZone = zone
       }
       const { view, width, height } = current.current
@@ -156,7 +167,7 @@ export function Diorama({
       const tall =
         (regionD * ca + regionW * sa) * Math.sin(elevation) +
         (side || patio || back ? 3.34 : 4.49) * Math.cos(elevation) +
-        (zone === 'overview' ? 2.15 : 1.39)
+        (zone === 'overview' ? 2.15 + Math.max(0, floor.depth - 34) * 0.087 : 1.39)
       const cx = side
         ? ((zone === 'cafe' ? -1 : 1) * (floor.span + wing)) / 2
         : back
@@ -167,7 +178,7 @@ export function Diorama({
       const cz = patio
         ? (floor.d + deck) / 2
         : zone === 'overview'
-          ? (deck - gallery) / 2 + 0.98
+          ? (deck - gallery) / 2 + floor.depth * 0.037
           : back
             ? -(floor.d + gallery) / 2
             : side
@@ -203,6 +214,9 @@ export function Diorama({
       camera.aspect = aspect
       camera.fov = focus ? 27 : 14
       const dist = (0.5 * frameSpan) / Math.tan((camera.fov * Math.PI) / 360)
+      // On narrow windows the camera can be hundreds of units away.
+      camera.far = Math.max(500, dist + floor.w + floor.depth)
+      camera.near = Math.max(0.1, dist - floor.w - floor.depth)
       const target = duo
         ? new T.Vector3(duo.center.x, 1.88, duo.center.z)
         : focus
@@ -230,7 +244,9 @@ export function Diorama({
         )
       else gl.render(scene, camera)
       const nodes = labels.current?.children
-      const compact = !close && height / frameSpan < 34
+      const spacing = height / frameSpan
+      const compact = !close && (spacing < 15 || Math.cos(azimuth) * spacing < 12)
+      const tags: { button: HTMLElement; x: number; y: number; width: number }[] = []
       if (nodes)
         view.actors.forEach((a, i) => {
           const pose = floor.poses.get(a.id)!
@@ -241,21 +257,30 @@ export function Diorama({
               new T.Vector3(
                 0.27 * (1 - pose.standing),
                 -0.492 - 0.711 * pose.standing,
-                1.86 * (1 - pose.standing) + 0.22 * pose.standing,
+                1.68 * (1 - pose.standing) + 0.22 * pose.standing,
               ),
             )
             .project(camera)
           const button = nodes[i] as HTMLElement | undefined
           if (!button || !point) return
           button.toggleAttribute('data-compact', compact)
-          button.hidden = close ? a.id !== view.selected : Math.abs(point.x) > 1.025 || Math.abs(point.y) > 1.12
-          button.style.left = close ? '50%' : (point.x + 1) * 50 + '%'
-          button.style.top = close ? '94%' : (1 - point.y) * height * 0.5 + 6 + 'px'
-          button.style.width = Math.max(width < 631 ? 44 : 84, Math.min(170, (3.38 * height) / frameSpan)) + 'px'
-          button.style.height = close
-            ? '32px'
-            : Math.min(166, ((2.92 + 0.68 * pose.standing) * height) / frameSpan) + 'px'
+          button.hidden = close
+            ? a.id !== view.selected
+            : Math.abs(point.x) > 1.025 || Math.abs(point.y) > 1.12
+          if (button.hidden) return
+          const dot = compact && a.id !== view.selected
+          const minimum = a.id === view.selected ? 100 : 32
+          const labelWidth = close ? 170 : Math.max(minimum, Math.min(170, spacing * (dot ? 3.38 : 4.65)))
+          const y = (1 - point.y) * height * 0.5 + 6
+          tags.push({ button, x: (point.x + 1) * width * 0.5, y, width: dot ? 16 : labelWidth * 0.93 })
+          button.style.top = close ? '94%' : y + 'px'
+          button.style.width = labelWidth + 'px'
+          button.style.height = close ? '32px' : Math.min(166, (2.74 + 0.24 * pose.standing) * spacing) + 'px'
         })
+      const positions = separateLabels(tags)
+      tags.forEach(({ button }, i) => {
+        button.style.left = close ? '50%' : positions[i] + 'px'
+      })
     }
     const step = (now: number) => {
       if (!current.current.paused && now - last >= 48) {
@@ -333,7 +358,8 @@ export function Diorama({
       canvas.removeEventListener('wheel', wheel)
       canvas.removeEventListener('webglcontextlost', lost)
       document.removeEventListener('visibilitychange', sync)
-      if (labels.current) for (const b of Array.from(labels.current.children)) (b as HTMLElement).hidden = false
+      if (labels.current)
+        for (const b of Array.from(labels.current.children)) (b as HTMLElement).hidden = false
       lens?.dispose()
       floor.dispose()
       gl.dispose()

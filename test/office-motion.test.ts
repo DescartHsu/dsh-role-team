@@ -6,7 +6,127 @@ import { inspectModel, clipKind, maxModelBytes } from '../src/shared/office-mode
 import { Relay, stops, choreography } from '../src/client/workbench/office/relay.js'
 import type { Actor } from '../src/client/workbench/office/sprites.js'
 import { sampleGlb } from './fixtures/office-model.js'
+import { capacity, plan } from '../src/client/workbench/office/scene.js'
+import { layout, separateLabels } from '../src/client/workbench/office/layout.js'
+
+describe('Office floors', () => {
+  it('separates neighbouring labels while preserving the member order and other rows', () => {
+    const [right, left, other] = separateLabels([
+      { x: 151, y: 304, width: 82 },
+      { x: 100, y: 310, width: 90 },
+      { x: 108, y: 385, width: 90 },
+    ])
+    expect(right - left).toBeGreaterThan(86)
+    expect(other).toBe(108)
+  })
+
+  it.each([false, true])('keeps all desks inside a growing floor (portrait %s)', (portrait) => {
+    expect(capacity).toBe(20)
+    const [width, height] = portrait ? [390, 844] : [1440, 900]
+    let area = 0
+    for (let n = 1; n <= capacity; n++) {
+      const { desks, columns, rows, span, d } = layout(n, portrait)
+      const pixel = plan(width, height, n)
+      expect(desks).toHaveLength(n)
+      expect(pixel.desks).toHaveLength(desks.length)
+      expect(new Set(desks.map(({ x, z }) => [x, z].join())).size).toBe(desks.length)
+      expect(new Set(pixel.desks.map(({ x, y }) => [x, y].join())).size).toBe(desks.length)
+      expect(pixel.desks.every(({ x, y }) => x >= 84 && x <= pixel.w - 84 && y + 25 <= pixel.h)).toBe(true)
+      expect(desks.every(({ x, z }) => Math.abs(x) + 3 < span / 2 && Math.abs(z) + 3.5 < d / 2)).toBe(true)
+      expect(span * d).toBeGreaterThanOrEqual(area)
+      area = span * d
+      if (n === 20) expect([columns, rows]).toEqual(portrait ? [4, 5] : [5, 4])
+    }
+  })
+
+  it.each([false, true])(
+    'gives 20 people distinct breaks and a path back to work (portrait %s)',
+    (portrait) => {
+      const { desks, span, d } = layout(20, portrait)
+      const paths = desks.map((_, i) => new Commute(i))
+      for (let t = 0; t < 36; t++) {
+        const goals = stops(desks, span, d, t)
+        const points = goals.map((goal, i) => ({ x: goal.x + desks[i].x, z: goal.z + desks[i].z }))
+        const safe = points.every((p, i) =>
+          points.every((q, j) => i === j || Math.hypot(p.x - q.x, p.z - q.z) >= 1.8),
+        )
+        expect(safe).toBe(true)
+      }
+      const goals = stops(desks, span, d, 18)
+      const advance = (state: 'seatIdle' | 'seatWorking') => {
+        for (let n = 0; n < 260; n++) paths.forEach((p, i) => p.step(state, 0.05, false, goals[i]))
+        return paths.map((p, i) => p.step(state, 0.05, false, goals[i]))
+      }
+      expect(advance('seatIdle').every((pose) => pose.arrived)).toBe(true)
+      expect(advance('seatWorking').every((pose) => pose.settled && pose.chair === 0)).toBe(true)
+    },
+  )
+})
+
 describe('Office movement', () => {
+  it('shares the greeting clock, pauses it, and cancels a handshake for a new task', () => {
+    const { desks, span, d } = layout(2, false)
+    const actors: Actor[] = desks.map((_, i) => ({
+      id: 'member' + i,
+      skin: i,
+      cast: 'people',
+      state: 'seatIdle',
+      lead: !i,
+    }))
+    const relay = new Relay()
+    const paths = actors.map((a) => new Commute(a.skin))
+    const poses = new Map<string, Pose>()
+    const seen = new Set<string>()
+    function tick(t: number, paused = false) {
+      const goals = stops(desks, span, d, t)
+      relay.plan(actors, desks, goals, poses, 0.1, paused)
+      actors.forEach((a, i) => poses.set(a.id, paths[i].step(a.state, 0.1, paused, goals[i])))
+    }
+    for (let n = 0; n < 1500; n++) {
+      tick(n / 10)
+      const a = poses.get(actors[0].id)!
+      const b = poses.get(actors[1].id)!
+      if (!a.greeting || a.beat < 1 || seen.has(a.greeting)) continue
+      expect(a.greeting).toBe(b.greeting)
+      expect(a.beat).toBe(b.beat)
+      expect(a.arrived && b.arrived).toBe(true)
+      const { wave, nod, grasp, hop } = choreography(a.beat, a.greeting, 1)
+      expect([wave, nod, grasp, hop].filter((x) => x > 0)).toHaveLength(1)
+      seen.add(a.greeting)
+      if (a.greeting === 'handshake') {
+        expect(grasp).toBe(1)
+        tick(n / 10, true)
+        expect(relay.pair?.elapsed).toBe(a.beat)
+        actors[1].state = 'seatWorking'
+        tick(n / 10)
+        expect(relay.pair).toBeUndefined()
+        expect(poses.get(actors[0].id)?.greeting).toBeUndefined()
+        actors[1].state = 'seatIdle'
+      }
+      if (seen.size === 4) break
+    }
+    expect([...seen]).toEqual(['highFive', 'wave', 'handshake', 'nod'])
+  })
+
+  it('avoids contact gestures when a custom model has no matching clip', () => {
+    const { desks, span, d } = layout(2, false)
+    const actors: Actor[] = desks.map((_, i) => ({
+      id: 'member' + i,
+      skin: i,
+      cast: 'people',
+      state: 'seatIdle',
+      lead: !i,
+    }))
+    actors[0].mesh = { revision: 'test', bytes: sampleGlb(), clips: ['idle', 'walk'] }
+    const relay = new Relay()
+    relay.plan(actors, desks, stops(desks, span, d), new Map(), 5, false)
+    expect(relay.pair?.greeting).toBe('wave')
+    actors[0].mesh.clips.push('highFive')
+    const next = new Relay()
+    next.plan(actors, desks, stops(desks, span, d), new Map(), 5, false)
+    expect(next.pair?.greeting).toBe('highFive')
+  })
+
   it('visits the café, balcony and rear gallery and only high-fives after both idle partners arrive', () => {
     const places = [
       { x: -deskPitch - 0.51, z: -rowPitch / 2 + 0.56 },
@@ -109,6 +229,16 @@ describe('Office GLB', () => {
     const loaded = await fetchMesh({ revision: 'model', parts: chunks.length }, async (i) => chunks[i])
     expect(Buffer.compare(loaded.bytes, model)).toBe(0)
     expect(['Idle', 'Walking', 'Typing', 'Dance'].map(clipKind)).toEqual(['idle', 'walk', 'sit', undefined])
+    expect(['HandShake', 'Wave', 'Nod', 'High Five', '握手', '挥手', '点头', '击掌'].map(clipKind)).toEqual([
+      'handshake',
+      'wave',
+      'nod',
+      'highFive',
+      'handshake',
+      'wave',
+      'nod',
+      'highFive',
+    ])
     await expect(fetchMesh({ revision: 'missing', parts: 2 }, async () => null)).rejects.toThrow()
   })
   it('rejects external resources, compressed geometry, cycles, malformed and oversized files', () => {

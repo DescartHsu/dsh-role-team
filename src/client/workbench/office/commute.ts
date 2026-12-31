@@ -1,26 +1,35 @@
 import type { OfficeState } from './sprites.js'
+import type { Greeting } from '../../../shared/office-model.js'
 
 export function atWork(state: OfficeState) {
   return state === 'seatWorking' || state === 'seatBackgroundJob'
 }
 
-export const deskPitch = 5.5,
-  rowPitch = 6.46,
-  crossing = 2.715
+export const deskPitch = 6.1,
+  rowPitch = 7.36,
+  crossing = 3.22
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
 const ease = (x: number) => clamp(x) ** 2 * (3 - 2 * clamp(x))
 const move = (a: number, b: number, delta: number) => a + Math.sign(b - a) * Math.min(Math.abs(b - a), delta)
 const turn = (a: number, b: number, delta: number) =>
   move(a, a + Math.atan2(Math.sin(b - a), Math.cos(b - a)), delta)
-export const sideX = 2.716
+export const sideX = 3.02
 const originX = -0.27,
   lane = sideX - originX
 const total = lane + 0.96
 
 // Each workstation owns an L-shaped route. Its side aisle does not intersect
-// a neighbour's chair, even when all six people leave or return together.
+// a neighbour's chair, even when the whole team leaves or returns together.
 // Independent approach and aisle distances allow reversals from any frame.
-export type Destination = { x: number; z: number; face: number; cafe?: boolean; side?: number; beat?: number }
+export type Destination = {
+  x: number
+  z: number
+  face: number
+  cafe?: boolean
+  side?: number
+  beat?: number
+  greeting?: Greeting
+}
 export class Commute {
   private phase = 0
   private aisle = 0
@@ -37,7 +46,7 @@ export class Commute {
   step(state: OfficeState, seconds: number, paused = false, goal?: Destination) {
     const dt = Math.min(Math.max(seconds, 0), 0.16)
     const work = atWork(state)
-    const rest = this.seed % 3 === 0 ? -0.95 : this.seed % 3 === 1 ? 1.35 : 0.4
+    const rest = this.seed % 3 === 0 ? 0.87 : this.seed % 3 === 1 ? 1.35 : 0.4
     if (this.fresh || (paused && this.desk !== work)) {
       this.phase = work ? 0 : total
       this.aisle = work ? 0 : rest
@@ -72,7 +81,7 @@ export class Commute {
         else if (this.aisle !== dzGoal) this.aisle = move(this.aisle, dzGoal, dt * 2.44)
         else this.cross = move(this.cross, crossGoal, dt * 2.6)
       } else {
-        const target = state === 'seatIdle' ? (this.stop % 2 ? (rest < 0 ? 1.47 : -1.13) : rest) : 0.23
+        const target = state === 'seatIdle' ? (this.stop % 2 ? (rest < 0.8 ? 1.47 : -1.13) : rest) : 0.58
         if (this.aisle !== target) this.aisle = move(this.aisle, target, dt * 1.31)
         else if (state === 'seatIdle' && (this.wait -= dt) <= 0) {
           this.stop++
@@ -105,11 +114,16 @@ export class Commute {
     }
     const moving = this.blend
     const arrived =
-      this.phase === total && !!destination && this.aisle === dzGoal && this.cross === crossGoal && moving < 0.01
+      this.phase === total &&
+      !!destination &&
+      this.aisle === dzGoal &&
+      this.cross === crossGoal &&
+      moving < 0.01
     return {
       arrived,
       side: arrived ? (destination?.side ?? 0) : 0,
       beat: arrived ? (destination?.beat ?? -1) : -1,
+      greeting: arrived ? destination?.greeting : undefined,
       cafe: arrived && !!destination?.cafe,
       x: originX + x,
       z: -0.515 - 0.708 * roll + 0.343 * standing + this.aisle,
