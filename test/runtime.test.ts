@@ -905,6 +905,45 @@ it('adapts a full study plan from repeated human questions without sending quest
   expect(await service.studyStatus(ref)).toMatchObject({ focus: [], hasSignals: false, enabled: false })
 })
 
+it('injects only exact model notes into the actual training turn, never a sibling, unknown or unrelated match', async () => {
+  const ref = { roleId }
+  const topic = '产品目录'
+  const note = (fact: string) => ({
+    topic, fact, at: Date.now(), sources: [{ url: 'https://example.org/catalog', quote: 'Catalog excerpt' }],
+  })
+  await service.configureStudy({ ...ref, enabled: true })
+  await service.index.study.update(roleId, row => ({ ...row, topics: [topic], notes: [
+    note('DEMO-123456B is the extended model'),
+    note('DEMO-123456-2 is the replacement model'),
+    note('DEMO-123456 is the base model'),
+    { ...note('DEMO-123456 disputed claim'), disputed: true },
+    note('Other product information'),
+  ] }))
+  // A follow-up in the same chat must not inherit the previous turn's retrieval notice.
+  const { sessionId } = await service.createTraining({ roleId, mode: 'coach' })
+  const ask = async (query: string) => {
+    await prompt(sessionId, query)
+    return request(sessionId).messages.filter(m => m.source?.kind === 'team-training-study')
+  }
+  const result = JSON.stringify(await ask('DEMO-123456'))
+  expect(result).toContain('base model')
+  expect(result).not.toMatch(/extended model|replacement model|disputed claim|Other product/)
+  const other = JSON.stringify(await ask('请查demo‑123456B的规格'))
+  expect(other).toContain('extended model')
+  expect(other).not.toContain('base model')
+  await ctx.fiber.dispose()
+  await boot()
+  expect((await service.openTraining(ref)).sessionId).toBe(sessionId)
+  expect(await ask('产品目录里有 DEMO-123456C 吗？')).toEqual([])
+  const transcript = request(sessionId).messages
+  expect(JSON.stringify(transcript.filter(m => m.source?.kind === 'user'))).toContain('请查demo‑123456B的规格')
+  expect(transcript.filter(m => m.role === 'assistant').length).toBeGreaterThanOrEqual(2)
+  expect(JSON.stringify(transcript)).not.toMatch(/base model|extended model|replacement model/)
+  expect(await ask('明天北京下雨吗？')).toEqual([])
+  expect(await ask('What is the weather today?')).toEqual([])
+  expect(await ask('...？！')).toEqual([])
+})
+
 it('runs opt-in self-study on idle, reviews, corrects and recalls only public notes across restarts', async () => {
   await ctx.plugin(WebRuntime)
   const topic = 'Public product R1'
@@ -1171,10 +1210,11 @@ it('moves a legacy training sandbox on the next question and supplies actual loc
   expect(workspaceMessage()).toContain('规格.pdf')
   expect(workspaceMessage()).not.toMatch(/binary-not-an-excerpt|HIDDEN-953|OUTSIDE-712/)
   expect(JSON.stringify(await tool(id, 'read', { file_path: join('产品手册', '型号资料.md') }))).toContain('TEST-4812')
-  await writeFile(join(docs, '型号资料.md'), 'QZ-17 用 UPDATED-215')
+  await writeFile(join(docs, '型号资料.md'), 'QZ-17B 用 OTHER-4821\nQZ-17 用 UPDATED-215\nQZ-17-2 用 OTHER-311')
   await prompt(id, '重新核对 QZ-17')
   expect(workspaceMessage()).toContain('UPDATED-215')
-  expect(workspaceMessage()).not.toContain('TEST-4812')
+  expect(workspaceMessage()).not.toMatch(/TEST-4812|OTHER-4821|OTHER-311/)
+  expect(request(id).messages.filter(m => m.source?.kind === 'team-training-workspace')).toHaveLength(1)
 })
 
 it('refreshes local evidence for PTC and reports a missing folder without probing another role', async () => {

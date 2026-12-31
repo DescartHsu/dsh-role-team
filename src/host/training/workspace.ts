@@ -6,6 +6,7 @@ import { basename, dirname, join, relative } from 'node:path'
 import type { IndexRecord } from '../../shared/index.js'
 import { isHumanInputSource } from '../../shared/message-taxonomy.js'
 import { trainingWorkspacePath } from '../isolation/index.js'
+import { recallQuery } from './recall.js'
 
 declare module '@deepseek-ai/dsh-llm' {
   interface MessageSourceMap {
@@ -22,19 +23,7 @@ async function references(fs: FileSystem, cwd: string, question: string, signal:
   const root = await fs.resolve(cwd, { signal })
   const folders = [{ path: '', target: root, depth: 0 }]
   const files: { path: string; target: FsTarget; score: number }[] = []
-  const terms = new Set(question.toLowerCase().match(/[a-z0-9][a-z0-9_-]+|[\p{Script=Han}]{2,}/gu))
-  for (const term of [...terms]) {
-    if (/^\p{Script=Han}/u.test(term)) {
-      for (let i = 0; i + 1 < term.length && terms.size < 48; i++) terms.add(term.slice(i, i + 2))
-    }
-  }
-  const keywords = [...terms].slice(0, 48)
-  const score = (text: string) => {
-    const lower = text.toLowerCase()
-    let hits = 0
-    for (const term of keywords) if (lower.includes(term)) hits++
-    return hits
-  }
+  const { codes, score } = recallQuery(question)
   for (const folder of folders) {
     if (files.length >= 160) break
     const entries = await fs.listDir(folder.target, signal).catch(error => {
@@ -49,7 +38,7 @@ async function references(fs: FileSystem, cwd: string, question: string, signal:
       if (entry.type === 'directory' && folder.depth < 3 && folders.length < 16) {
         folders.push({ path, target: entry.target, depth: folder.depth + 1 })
       } else if (entry.type === 'file' && documents.test(entry.name)) {
-        files.push({ path, target: entry.target, score: score(path) })
+        files.push({ path, target: entry.target, score: score(path.replace(/\.[^.]+$/, '')) })
       }
     }
   }
@@ -64,14 +53,19 @@ async function references(fs: FileSystem, cwd: string, question: string, signal:
       const lines = text.split(/\r?\n/)
       let best = 0
       let relevance = 0
+      const title = file.path.replace(/\.[^.]+$/, '')
+      const matching: string[] = []
       for (const [i, line] of lines.entries()) {
-        const hits = score(line)
+        const hits = score(line, codes.length ? title : '')
+        if (codes.length && hits) matching.push(line)
         if (hits > relevance) {
           best = i
           relevance = hits
         }
       }
-      if (file.score || relevance || /学习|了解|资料|阅读|目录|手册|study|learn|review|overview|summari[sz]e/i.test(question)) {
+      if (codes.length) {
+        if (matching.length) excerpts.push({ path: file.path, text: matching.join('\n').slice(0, 850), score: file.score + relevance })
+      } else if (file.score || relevance || /学习|了解|资料|阅读|目录|手册|study|learn|review|overview|summari[sz]e/i.test(question)) {
         excerpts.push({ path: file.path, text: lines.slice(best).join('\n').slice(0, 850), score: file.score + relevance })
       }
     } catch {

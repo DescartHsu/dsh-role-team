@@ -14,6 +14,7 @@ import { roleExperienceSkillName } from '../../shared/role-delta.js'
 import type { Input } from '../../shared/runtime.js'
 import { installExchangeChat } from './exchange-chat.js'
 import { installStudyRecall } from './study.js'
+import { RecallNotices } from './recall-notices.js'
 import { installTrainingWorkspace } from './workspace.js'
 import { coachingGuidance } from './write-boundary.js'
 import { RoleStore } from '../role-store/index.js'
@@ -315,6 +316,11 @@ export class TrainingRuntime {
     )
     refreshMemories = () => { memories.refresh() }
     const experienceJournal = new ExperienceJournal()
+    const notices = new RecallNotices()
+    const observe = (e: SessionEvent) => {
+      experienceJournal.observe(e)
+      notices.observe(e)
+    }
     let backlog: SessionEvent[] | undefined = []
     const stopJournal = scope.on('session/event', (session, e) => {
       if (session !== agent.session || !session.isOwnSeq(e.seq)) return
@@ -322,14 +328,14 @@ export class TrainingRuntime {
         team.study.observe(row.roleId, e.data.content.map(p => p.type === 'text' ? p.text : '').join(' '))
       }
       if (backlog) backlog.push(e)
-      else experienceJournal.observe(e)
+      else observe(e)
     })
     try {
       const query = scope.get('sessionQuery')
       if (query) {
         using cut = await query.observeSession(agent.id, { projectionMode: 'none' })
-        for (let i: number = cut.inheritedEventCount; i < cut.events.length; i++) experienceJournal.observe(cut.events[i])
-        for (const e of backlog) if (e.seq > cut.cursor) experienceJournal.observe(e)
+        for (let i: number = cut.inheritedEventCount; i < cut.events.length; i++) observe(cut.events[i])
+        for (const e of backlog) if (e.seq > cut.cursor) observe(e)
       }
       backlog = undefined
     } catch (error) { stopJournal(); throw error }
@@ -338,6 +344,7 @@ export class TrainingRuntime {
       const decision = await next()
       if (decision.kind !== 'enter') return decision
       const en = locale === 'en'
+      if (payload.step === 1) notices.expire(agent.session, en)
       const recovery = experienceJournal.recovery(en)
       if (!recovery) return decision
       const { text: body, names, restored } = recovery

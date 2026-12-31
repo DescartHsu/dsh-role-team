@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { zipSync, strToU8 } from 'fflate'
 import { it, expect, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
-import { knowledge, putNote, journal, archive } from '../src/host/knowledge/storage.js'
+import { knowledge, putNote, journal, archive, passage } from '../src/host/knowledge/storage.js'
 import { page, search } from '../src/host/knowledge/retrieval.js'
 import { extractDocument } from '../src/host/knowledge/documents.js'
 import { official, primaryEvidence, site } from '../src/host/knowledge/verification.js'
@@ -48,6 +48,36 @@ it('extracts an XLSX workbook with worksheet and row provenance', async () => {
     'xl/worksheets/sheet1.xml': strToU8('<worksheet xmlns="' + spreadsheet + '"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>QR1</t></is></c><c r="B1"><v>42</v></c></row></sheetData></worksheet>'),
   })
   expect(await extractDocument(book, false, new AbortController().signal)).toEqual([{ location: 'Rated #1', body: 'QR1 | 42' }])
+})
+
+it('filters complete model identifiers before ranking pages of indexed web and local evidence', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'role-exact-'))
+  try {
+    knowledge(join(dir, 'roles'), 'one', db => {
+      const add = (fact: string, at: number, disputed = false) => putNote(db, {
+        topic: '产品目录', fact, at, disputed,
+        sources: [{ quote: 'Catalog', url: 'https://example.org/catalog' }],
+      })
+      add('DEMO-123456的额定值 is the verified base rating', 1)
+      add('DEMO-123456B is the extended model', 2)
+      add('DEMO-123456 disputed claim', 3, true)
+      for (let i = 0; i < 25; i++) add('DEMO-123456-' + i, 4 + i)
+      passage(db, 'local', 'test', 'p. 1', 'DEMO-123456B 10kg\nDEMO-123456 30kg\nDEMO-123456-2 50kg', 42)
+      const ask = (query: string) => search(db, '', true, query, { recall: true, limit: 1 })
+      expect(ask('请问 demo‑123456 的产品目录')[0]?.text).toContain('verified base')
+      expect(ask('产品目录 DEMO-123456C')).toEqual([])
+      expect(ask('What is the weather today?')).toEqual([])
+      expect(ask('请问？')).toEqual([])
+      expect(ask('DEMO-123456B')[0]?.text).toContain('extended model')
+      expect(search(db, '', true, 'DEMO-123456 和 DEMO-123456B', { recall: true })).toHaveLength(2)
+      expect(search(db, '', true, 'DEMO-123456', { recall: true, offset: 1 })).toHaveLength(0)
+      expect(page(db, '', 'DEMO-123456').results).toHaveLength(2)
+      const local = search(db, 'local', false, 'DEMO-123456', { recall: true })
+      expect(local.map(r => r.text)).toEqual(['DEMO-123456 30kg'])
+      expect(search(db, 'local', false, 'DEMO-123456C')).toHaveLength(0)
+      expect(page(db, '', '').results).toHaveLength(12)
+    })
+  } finally { await rm(dir, { force: true, recursive: true }) }
 })
 
 it('keeps more than 32 notes, excludes disputed and superseded facts, and isolates roles and workspaces', async () => {

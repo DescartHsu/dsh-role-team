@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Input } from '../../shared/index.js'
 import type { Discussion, ExchangeResult } from '../../shared/exchange.js'
 import type { StudyNote } from '../../shared/study.js'
+import { recallQuery } from './recall.js'
 import { archive, journal, knowledge, putNote } from '../knowledge/storage.js'
 import type { TeamRuntime } from '../team-runtime/index.js'
 import { discuss, type Expert } from './exchange-dialogue.js'
@@ -47,11 +48,14 @@ export class RoleExchange {
       .map(p => ({ id: p.roleId, name: this.runtime.roles.published(p.roleId)!.role.meta.name, automatic: p.automatic }))
   }
   recall(id: string, question: string) {
+    const query = recallQuery(question)
     if (!this.active(id, false)) return []
     const explicit = /交流记录|上次.{0,20}(请教|交流|讨论)|最近.{0,20}(交流|讨论)|discussion history|last discussion/i.test(question)
     return this.history(id).slice(0, 12).filter(d => d.status === 'completed')
-      .map(d => ({ d, score: overlap(question, [d.sender, d.recipient, d.question, d.shared?.fact].join(' ')) }))
-      .filter(({ d, score }) => explicit || (d.check === 'supported' && score >= 2))
+      .map(d => ({ d, score: query.codes.length ? query.score(d.shared?.fact ?? '', d.question)
+        : overlap(question, [d.sender, d.recipient, d.question, d.shared?.fact].join(' ')) }))
+      .filter(({ d, score }) => (!query.codes.length || score > 0)
+        && (explicit || (d.check === 'supported' && score >= 2)))
       .sort((a, b) => b.score - a.score).slice(0, 2).map(({ d }) => d)
   }
   status(id: string) {

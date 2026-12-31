@@ -11,6 +11,7 @@ export const TEAM_CONTEXT_NOTICES = {
   'team-own-scoped-brief': { visibleInChat: true },
   'team-role-exchange': { visibleInChat: false },
   'team-training-study': { visibleInChat: false },
+  'team-training-expired': { visibleInChat: false },
   'team-training-workspace': { visibleInChat: false },
   'team-experience-recovery': { visibleInChat: false },
   'team-role-upgrade': { visibleInChat: false },
