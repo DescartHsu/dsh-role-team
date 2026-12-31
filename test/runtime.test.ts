@@ -683,6 +683,42 @@ it('persists role group order under the library lock without rewriting profiles 
   expect(await service.readDocument({ roleId: 'peer' })).toBeTruthy()
 })
 
+it('isolates office scenes and uploaded characters per team, survives restart and clears deleted art', async () => {
+  const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACgAQAAAACjtFqAAAAAGUlEQVR4nO3BAQ0AAADCoPdP7ewBFAAAADcNIAABZ9loIwAAAABJRU5ErkJggg=='
+  const a = await newTeam('North')
+  const b = await newTeam('South')
+  const runId = a.run.runId
+  const seatId = a.run.leaderSeatId
+  const look = { view: '3d', room: 'forest', cast: 'robots' } as const
+  const model = { frames: 4, image }
+  expect((await service.getTeam({ runId })).office).toBeUndefined()
+  const saved = await service.saveOffice({ runId, ...look, change: { seatId, model } })
+  const revision = saved.models[0].revision
+  const ref = { runId, seatId, revision }
+  expect(await service.getOfficeModel(ref)).toMatchObject(model)
+  expect(JSON.stringify(await service.getTeam({ runId }))).not.toContain(image)
+  expect(await service.getOfficeModel({ ...ref, runId: b.run.runId })).toBeNull()
+  await expect(service.saveOffice({ runId, ...look, change: { seatId: b.run.leaderSeatId, model } })).rejects.toThrow()
+  await expect(service.saveOffice({ runId, ...look, change: { seatId, model: { frames: 9, image } } })).rejects.toThrow()
+  await expect(service.saveOffice({ runId, ...look, change: { seatId, model: { frames: 1, image: 'https://example.org/untrusted.svg' } } })).rejects.toThrow()
+  await service.saveOffice({ runId: b.run.runId, view: 'pixel', room: 'orbit', cast: 'cats' })
+  await ctx.fiber.dispose()
+  await boot()
+  expect((await service.getTeam({ runId })).office).toEqual(saved)
+  expect((await service.getTeam({ runId: b.run.runId })).office?.room).toBe('orbit')
+  expect(await service.getOfficeModel(ref)).toMatchObject(model)
+  expect(await service.getRoleAvatar({ roleId })).toBeNull()
+  await service.saveOffice({ runId, ...look, change: { seatId, model: null } })
+  expect(await service.getOfficeModel(ref)).toBeNull()
+  expect(service.index.costumes.get(revision)).toBeUndefined()
+  await service.saveOffice({ runId, ...look, change: { seatId, model } })
+  await service.archiveTeam({ runId })
+  await expect(service.saveOffice({ runId, ...look })).rejects.toThrow()
+  await service.deleteTeam({ runId })
+  expect(service.index.offices.get(runId)).toBeUndefined()
+  expect(service.index.costumes.list()).toEqual([])
+})
+
 it('keeps a role avatar across restart, separate from documents, peers and other revisions', async () => {
   const avatar = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACgAQAAAACjtFqAAAAAGUlEQVR4nO3BAQ0AAADCoPdP7ewBFAAAADcNIAABZ9loIwAAAABJRU5ErkJggg=='
   const ref = { roleId }

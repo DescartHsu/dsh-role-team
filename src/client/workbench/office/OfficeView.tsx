@@ -1,0 +1,368 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { defaultOffice, type Costume } from '../../../shared/index.js'
+import { Design, edit, useSheets, type Customize, type Draft } from './Design.js'
+import type { Ui } from '../../ui.js'
+import { capacity, plan, renderer, type Link, type Plan, type View } from './scene.js'
+import { styleSeed, type OfficeState } from './sprites.js'
+
+export type Member = {
+  id: string
+  name: string
+  state: OfficeState
+  lead: boolean
+  detail?: string
+  roleId?: string | null
+  art?: Costume
+  custom?: boolean
+}
+type Props = Customize & {
+  artError?: boolean
+  members: Member[]
+  links: Link[]
+  selected: string
+  onSelect(id: string): void
+  onChat(id: string): void
+  onTasks(): void
+  portrait?: ReactNode
+  t: Ui['t']
+}
+const shapes = {
+  paint: 'M3 3h18v7H3zM18 10v4h-6v3M10 17h4v5h-4z',
+  office: 'M3 21h18M5 21V4h10v17m0-12h5v12M8 8h1m3 0h.1M8 12h1m3 0h.1m-3 9v-5h3v5',
+  people:
+    'M15 21v-2a5 5 0 00-5-5H7a5 5 0 00-5 5v2M12 7a3.5 3.5 0 11-7 0 3.5 3.5 0 017 0ZM16 4a3.5 3.5 0 010 7m1 3c4 1 5 3 5 7',
+  sun: 'M17 12a5 5 0 11-10 0 5 5 0 0110 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+  moon: 'M21 14A9.5 9.5 0 0110 3a9.5 9.5 0 1011 11Z',
+  pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
+  play: 'M7 4v16l13-8z',
+  chat: 'M4 4h16a1 1 0 011 1v11a1 1 0 01-1 1h-9l-6 4v-4H4a1 1 0 01-1-1V5a1 1 0 011-1M7 9h10M7 13h6',
+  board: 'M8 4H4v17h16V4h-4M8 3h8v4H8zM8 12h8m-8 4h6',
+  prev: 'M15 6l-6 6 6 6',
+  next: 'M9 6l6 6-6 6',
+  expand: 'M9 3H3v6m12-6h6v6m0 6v6h-6M3 15v6h6',
+  shrink: 'M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6',
+}
+export function Glyph({ name }: { name: keyof typeof shapes }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={shapes[name]} />
+    </svg>
+  )
+}
+
+function Scene({ grid, view, paused }: { grid: Plan; view: View; paused: boolean }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const elapsed = useRef(0)
+  const current = useRef(view)
+  const paint = useRef<ReturnType<typeof renderer>>()
+  useLayoutEffect(() => {
+    if (!canvas.current?.ownerDocument.defaultView?.CanvasRenderingContext2D) return
+    paint.current = renderer(canvas.current, grid, view.night, view.room)
+    return () => {
+      paint.current = undefined
+    }
+  }, [grid, view.night, view.room])
+  useLayoutEffect(() => {
+    current.current = view
+    paint.current?.(view, elapsed.current)
+  }, [view, grid])
+  useEffect(() => {
+    if (paused || !paint.current) return
+    let last = performance.now()
+    let frame: number | undefined
+    const draw = (now: number) => {
+      if (now - last >= 76) {
+        elapsed.current += Math.min(0.18, (now - last) / 1000)
+        last = now
+        paint.current?.(current.current, elapsed.current)
+      }
+      frame = requestAnimationFrame(draw)
+    }
+    const changed = () => {
+      if (frame !== undefined) cancelAnimationFrame(frame)
+      last = performance.now()
+      if (!document.hidden) frame = requestAnimationFrame(draw)
+    }
+    changed()
+    document.addEventListener('visibilitychange', changed)
+    return () => {
+      document.removeEventListener('visibilitychange', changed)
+      if (frame !== undefined) cancelAnimationFrame(frame)
+    }
+  }, [paused])
+  return <canvas aria-hidden="true" ref={canvas} />
+}
+
+const working = (m: Member) =>
+  m.state === 'seatWorking' || m.state === 'seatBackgroundJob' || m.state === 'seatDelegated'
+const waiting = (m: Member) => m.state === 'seatApproval' || m.state === 'seatUnread' || m.state === 'resetting'
+
+export function OfficeView({
+  members,
+  selected,
+  links,
+  portrait,
+  onSelect,
+  onChat,
+  onTasks,
+  t,
+  settings,
+  save,
+  artError,
+}: Props) {
+  const [draft, setDraft] = useState<Draft>()
+  const [locked, setLocked] = useState(false)
+  const [fallback, setFallback] = useState(false)
+  const labels = useRef<HTMLDivElement>(null)
+  const [night, setNight] = useState(false)
+  const [paused, setPaused] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
+  const [expanded, setExpanded] = useState(false)
+  const viewport = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState([960, 560])
+  const [width, height] = size
+  const index = Math.max(
+    0,
+    members.findIndex((m) => m.id === selected),
+  )
+  const member = members[index]
+  const floor = Math.floor(index / capacity)
+  const total = Math.ceil(members.length / capacity)
+  const visible = members.slice(floor * capacity, (floor + 1) * capacity)
+  const editing = member && draft?.seatId === member.id ? draft : undefined
+  const look = editing?.look || settings || defaultOffice
+  // The DSH renderer loads one bundle. Defer Three.js initialization so
+  // unsupported environments can still use chats and the pixel office.
+  const [Diorama, setDiorama] = useState<typeof import('./Diorama.js').Diorama>()
+  const wants3d = look.view === '3d' && !fallback
+  useEffect(() => {
+    if (!wants3d || Diorama) return
+    let active = true
+    void import('./Diorama.js').then(
+      (module) => { if (active) setDiorama(() => module.Diorama) },
+      () => { if (active) setFallback(true) },
+    )
+    return () => { active = false }
+  }, [wants3d, Diorama])
+  const three = wants3d && !!Diorama
+  const sheets = useSheets(visible, editing)
+  const grid = useMemo(() => plan(width, height, visible.length), [width, height, visible.length])
+  const scale = Math.min(width / grid.w, height / grid.h)
+  const view: View = {
+    room: look.room,
+    night,
+    selected: member?.id,
+    links,
+    actors: visible.map((m) => ({
+      id: m.id,
+      cast: look.cast,
+      sheet: sheets.get(m.id),
+      lead: m.lead,
+      state: m.state,
+      skin: styleSeed(m.id),
+    })),
+  }
+  useLayoutEffect(() => {
+    const el = viewport.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const resize = new ResizeObserver(([entry]) => {
+      const { width: w, height: h } = entry.contentRect
+      if (w && h) setSize([w, h])
+    })
+    resize.observe(el)
+    return () => resize.disconnect()
+  }, [])
+  useEffect(() => {
+    if (!expanded) return
+    const close = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExpanded(false)
+    }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [expanded])
+  const details = (m: Member) => t(m.state === 'archived' ? 'archive' : m.state)
+  const cycle = (filter: (m: Member) => boolean) => {
+    const next = [...members.slice(index + 1), ...members.slice(0, index + 1)].find(filter)
+    if (next && !editing) onSelect(next.id)
+  }
+  const attention = members.filter(waiting).length
+  const busy = members.filter(working).length
+  const icon = (name: keyof typeof shapes, label: string, action: () => void) => (
+    <button type="button" className="rt-bay-icon" title={label} aria-label={label} onClick={action}>
+      <Glyph name={name} />
+    </button>
+  )
+  return (
+    <section
+      className="rt-bay"
+      aria-label={t('office')}
+      data-expanded={expanded || undefined}
+      data-night={night || undefined}
+    >
+      <header>
+        <div className="rt-bay-count">
+          <Glyph name="people" />
+          {members.length}
+          <span>{t('members')}</span>
+        </div>
+        <button
+          type="button"
+          disabled={!busy || !!editing}
+          title={t('officeBusy')}
+          aria-label={t('officeBusy') + ' ' + busy}
+          onClick={() => cycle(working)}
+        >
+          <i />
+          {busy} <span>{t('officeActive')}</span>
+        </button>
+        <button
+          type="button"
+          disabled={!attention || !!editing}
+          title={t('officeAttention')}
+          aria-label={t('officeAttention') + ' ' + attention}
+          onClick={() => cycle(waiting)}
+        >
+          <i className="rt-bay-alert" />
+          {attention} <span>{t('officePending')}</span>
+        </button>
+        <div className="rt-bay-tools">
+          {member && save && (
+            <button
+              type="button"
+              aria-pressed={!!editing}
+              disabled={locked}
+              title={t('officeDesign')}
+              aria-label={t('officeDesign')}
+              onClick={() => setDraft(editing ? undefined : edit(settings, member.id))}
+            >
+              <Glyph name="paint" />
+              <span>{t('officeDesign')}</span>
+            </button>
+          )}
+          {icon(night ? 'sun' : 'moon', t(night ? 'officeDay' : 'officeNight'), () => setNight(!night))}
+          {icon(paused ? 'play' : 'pause', t(paused ? 'officePlay' : 'officePause'), () => setPaused(!paused))}
+          {icon(expanded ? 'shrink' : 'expand', t(expanded ? 'officeShrink' : 'officeExpand'), () =>
+            setExpanded(!expanded),
+          )}
+        </div>
+      </header>
+      {editing && save && (
+        <Design
+          t={t}
+          member={member}
+          draft={editing}
+          update={setDraft}
+          save={save}
+          locked={locked}
+          setLocked={setLocked}
+          close={() => setDraft(undefined)}
+        />
+      )}
+      {look.view === '3d' && fallback && <small role="status">{t('officeUnavailable')}</small>}
+      {artError && <small role="status">{t('officeLoading')}</small>}
+      <div className="rt-bay-view" ref={viewport} data-3d={three || undefined} data-room={look.room}>
+        <div
+          className="rt-bay-room"
+          style={
+            three ? { width, height } : { width: Math.floor(grid.w * scale), height: Math.floor(grid.h * scale) }
+          }
+        >
+          {three ? (
+            <Diorama
+              view={view}
+              width={width}
+              height={height}
+              paused={paused}
+              labels={labels}
+              onError={() => setFallback(true)}
+            />
+          ) : (
+            <Scene grid={grid} paused={paused} view={view} />
+          )}
+          <div className="rt-bay-labels" ref={labels}>
+            {visible.map((m, i) => {
+              const pos = grid.desks[i]
+              const label = m.name + ' · ' + details(m)
+              return (
+                <button
+                  type="button"
+                  className="rt-bay-seat"
+                  key={m.id}
+                  data-state={m.state}
+                  aria-pressed={member.id === m.id}
+                  aria-label={label}
+                  title={[label, m.detail].filter(Boolean).join(' · ')}
+                  disabled={!!editing && m.id !== member.id}
+                  onClick={() => onSelect(m.id)}
+                  style={
+                    three
+                      ? undefined
+                      : {
+                          left: (100 * pos.x) / grid.w + '%',
+                          top: (100 * (pos.y + 25)) / grid.h + '%',
+                          width: 13900 / grid.w + '%',
+                          height: 9200 / grid.h + '%',
+                        }
+                  }
+                >
+                  <span>
+                    <i />
+                    <strong>{m.name}</strong>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          {three && <span className="rt-bay-tip">{t('officeOrbitTip')}</span>}
+        </div>
+      </div>
+      {member && !editing && (
+        <footer>
+          {portrait}
+          <div className="rt-bay-info" aria-live="polite">
+            <div>
+              <strong title={member.name}>{member.name}</strong>
+              <span data-state={member.state}>
+                <i />
+                {details(member)}
+              </span>
+            </div>
+            <small title={member.detail}>{member.detail || (member.lead ? t('leader') : t('officeMember'))}</small>
+          </div>
+          {total > 1 && (
+            <div className="rt-bay-pages">
+              {icon('prev', t('officePrev'), () => onSelect(members[((floor + total - 1) % total) * capacity].id))}
+              <span>
+                {floor + 1} / {total}
+              </span>
+              {icon('next', t('officeNext'), () => onSelect(members[((floor + 1) % total) * capacity].id))}
+            </div>
+          )}
+          {icon('board', t('teamPanel'), () => {
+            setExpanded(false)
+            onTasks()
+          })}
+          <button
+            type="button"
+            className="rt-bay-open"
+            title={t('officeChat')}
+            aria-label={t('officeChat')}
+            onClick={() => onChat(member.id)}
+          >
+            <Glyph name="chat" />
+            <span>{t('officeChat')}</span>
+          </button>
+        </footer>
+      )}
+    </section>
+  )
+}

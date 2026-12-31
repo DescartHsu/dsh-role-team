@@ -231,6 +231,16 @@ async function activateRoleTeam() {
   service = ctx.roleTeam
 }
 
+it('saves independent office settings for federated teams without rewriting the org chart', async () => {
+  const team = await org()
+  const runId = team.run.runId
+  const before = await service.getTeam({ runId })
+  const office = await service.saveOffice({ runId, view: 'pixel', room: 'forest', cast: 'mix' })
+  const after = await service.getTeam({ runId })
+  expect(after.office).toEqual(office)
+  expect(after.seats.map(s => s.seatId)).toEqual(before.seats.map(s => s.seatId))
+})
+
 function org(locale: 'en' | 'zh' = 'en', title = 'Federation', leaderPolicy?: LeaderPolicy, extraWorkers: string[] = []) {
   return service.createFederatedTeam({
     operationId: 'create-org',

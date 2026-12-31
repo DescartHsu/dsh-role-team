@@ -4,6 +4,12 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2026-12-31
+
+- Add an animated team office with live member activity, task ownership, delegation links and direct access to existing conversations.
+- Save pixel or 3D views, room themes, character sets and optional custom PNG or WebP character art separately for each team.
+- Add motion controls, day and night lighting, touch controls, paging and a pixel fallback on devices without WebGL 2.
+
 ## [0.8.0] - 2026-12-30
 
 - Schedule study and read-only reports independently per role. Track attempts, successful runs, retries and cancellations. Limit concurrency to two, and interrupt only the affected role.

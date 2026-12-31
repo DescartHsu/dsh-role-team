@@ -1,4 +1,5 @@
 import { defineConfig } from 'tsdown'
+import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 import { fileURLToPath } from 'node:url'
 
@@ -42,6 +43,7 @@ export default defineConfig([
       '@deepseek-ai/dsh-client-ui-primitives',
     ],
     noExternal: [
+      /^three(?:\/|$)/,
       'diff',
       /^semver\//,
       /^yaml/,
@@ -58,7 +60,9 @@ export default defineConfig([
     },
     outExtensions: () => ({ js: '.js' }),
     outputOptions: {
+      inlineDynamicImports: true,
       banner:
+        '/*! ' + readFileSync(new URL('./node_modules/three/LICENSE',import.meta.url),'utf8') + ' */\n' +
         "window.__ModuleLoader__.load({ id: '@descart/dsh-role-team', factory(require) { const exports = {}; const module = { exports };",
       footer: 'return module.exports; } });',
     },

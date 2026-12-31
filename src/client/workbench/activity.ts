@@ -88,6 +88,17 @@ export function useActivitySummary(ids: readonly string[], extraWorkingIds?: Rea
 
 export type SeatActivityState = 'seatApproval' | 'seatWorking' | 'seatBackgroundJob' | 'seatDelegated' | 'seatUnread' | 'seatIdle'
 
+// Use one subscription for the whole room. Looking at a desk never marks a chat as read.
+export function useOfficeActivity(ids: string[], busy: ReadonlySet<string>, jobs: ReadonlySet<string>) {
+  const { sessionStatus: store } = useUi()
+  const snapshot = useSyncExternalStore(listener => {
+    views.add(listener)
+    const stop = store?.subscribe(listener)
+    return () => { views.delete(listener); stop?.() }
+  }, () => ids.map(id => activity(store, id, busy, jobs)).join('|'))
+  return snapshot.split('|') as SeatActivityState[]
+}
+
 export function useActivity(
   ids: readonly string[],
   leader: string,

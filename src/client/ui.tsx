@@ -36,7 +36,7 @@ export type Run = IndexRecord<'team_runs'> & {
   pendingApprovalSeatIds?: string[]
 }
 export type Training = IndexRecord<'training_sessions'>
-export type Team = { engine?: 'native-tree-v1' | 'federated-roots-v1'; run: Run; seats: Seat[]; formalSessionIds?: string[]; capabilities?: { schedules: boolean } }
+export type Team = { office?: IndexRecord<'team_offices'>; engine?: 'native-tree-v1' | 'federated-roots-v1'; run: Run; seats: Seat[]; formalSessionIds?: string[]; capabilities?: { schedules: boolean } }
 export type FederatedTeamDetail = Awaited<ReturnType<RoleTeamRpc['getFederatedTeam']>>
 export type SessionTarget = Parameters<ISessions['retain']>[0]
 export type PreviewState = 'unavailable' | 'closed' | 'open'

@@ -2196,6 +2196,35 @@ it.each(['focus', 'columns'] as const)('resizes and restores the team drawer in 
   expect(separator()).toBeNull()
 })
 
+it('opens the team office, follows live approvals and opens a seat on the next floor', async () => {
+  installTestStorage()
+  const run = { runId: 'a', title: 'Studio', status: 'active', leaderSeatId: 'lead', rootSessionId: 'lead-session' }
+  const seats = [seat('lead', null), ...Array.from({ length: 6 }, (_, i) => seat('worker' + i, 'lead'))]
+  const h = harness(vi.fn(async (method: string) => {
+    if (method === 'listTeams') return [run]
+    if (method === 'getTeam') return { run, seats }
+    return []
+  }))
+  const id = 'worker5-session' as SessionReference['sessionId']
+  const states = new Map<typeof id, import('@deepseek-ai/dsh-client-ui-session-status/client').SessionStatus>()
+  const listeners = new Set<() => void>()
+  h.ui.sessionStatus = { subscribe: fn => { listeners.add(fn); return () => { listeners.delete(fn) } }, getSnapshot: () => states }
+  h.mount(<Workbench roles={[]} />)
+  fireEvent.click(await screen.findByText(en.ui.office))
+  expect(document.querySelectorAll('.rt-bay-seat')).toHaveLength(6)
+  act(() => {
+    states.set(id, { running: false, completionUnread: false, completionFailed: false, pendingInteraction: { sessionId: id, key: 'request', kind: 'approval' } })
+    listeners.forEach(fn => fn())
+  })
+  fireEvent.click(screen.getByTitle(en.ui.officeAttention))
+  expect(document.querySelector('.rt-bay-seat[aria-pressed=true]')?.getAttribute('aria-label')).toContain(en.ui.seatApproval)
+  fireEvent.click(screen.getByTitle(en.ui.officePause))
+  expect(screen.getByTitle(en.ui.officePlay)).toBeTruthy()
+  fireEvent.click(screen.getByTitle(en.ui.officeChat))
+  expect(document.querySelector('.rt-bay')).toBeNull()
+  expect(document.querySelector('.rt-column')?.getAttribute('data-seat')).toBe('worker5')
+})
+
 it('keeps the layout and column preference, locates members, and shows live session status', async () => {
   installTestStorage()
   const resize = new Map<Element, () => void>()
@@ -3070,7 +3099,8 @@ it('shows native projected tasks with blockers and opens their owner in single c
   expect(opener.querySelector('.rt-badge')?.textContent).toBe('2')
   expect(screen.getByTitle(en.ui.teamPanelHint).contains(opener)).toBe(true)
   expect(opener.getAttribute('aria-expanded')).toBe('false')
-  expect(document.querySelectorAll('.rt-team-navigation .rt-segment button')).toHaveLength(2)
+  expect(Array.from(document.querySelectorAll('.rt-team-navigation .rt-segment button'), b => b.textContent))
+    .toEqual([en.ui.columns, en.ui.focus, en.ui.office])
   const chat = document.querySelector('.rt-column')
   fireEvent.click(opener)
   expect(opener.getAttribute('aria-expanded')).toBe('true')

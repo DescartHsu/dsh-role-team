@@ -99,7 +99,11 @@ export const runtimeMethods = {
   updateLeaderPolicy: [run.extend({ policy: validLeaderPolicy }), indexRecords.team_runs],
   getTeamBrief: [run, teamBrief.nullable()],
   saveTeamBrief: [run.extend({ text: z.string().max(BRIEF_RAW_LIMIT, `Team brief exceeds ${BRIEF_RAW_LIMIT} raw characters. Keep long logs in a workspace file and link to it.`), expectedHash: hash.nullable() }), briefSaveResult],
-  getTeam: [run, team.extend({ engine: z.enum(['native-tree-v1', 'federated-roots-v1']).optional(), capabilities: z.strictObject({ schedules: z.boolean() }).optional(), formalSessionIds: z.array(id).optional() })],
+  getTeam: [run, team.extend({ office: indexRecords.team_offices.optional(), engine: z.enum(['native-tree-v1', 'federated-roots-v1']).optional(), capabilities: z.strictObject({ schedules: z.boolean() }).optional(), formalSessionIds: z.array(id).optional() })],
+  saveOffice: [indexRecords.team_offices.omit({ models: true }).extend({
+    change: z.strictObject({seatId: id, model: indexRecords.team_costumes.omit({revision:true}).nullable()}).optional(),
+  }), indexRecords.team_offices],
+  getOfficeModel: [run.extend({seatId: id, revision: id}), indexRecords.team_costumes.nullable()],
   trainingReviewTeams: [z.strictObject({ sessionId: id }), z.array(z.strictObject({
     runId: id, title: z.string(), status: z.enum(['active', 'archived']), memberCount: z.int().nonnegative(),
     includesRole: z.boolean(), memberNames: z.array(z.string()),

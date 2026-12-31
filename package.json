@@ -1,6 +1,6 @@
 {
   "name": "@descart/dsh-role-team",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "DSH 0.4.x fork with role workspaces, self-study, avatars and encrypted remote chat. Federated multi-root multi-agent team workbench with arbitrary-depth org trees, one-hop department encapsulation, Team Charter and Scoped Briefs, plain-text Markdown role library, layered scenario-triggered memory, and temporary seats for DeepSeek Harness.",
   "type": "module",
   "engines": {
@@ -224,10 +224,12 @@
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
     "@types/semver": "^7.8.0",
+    "@types/three": "0.180.0",
     "aedes": "2.2.1",
     "jsdom": "^26.1.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "three": "0.180.0",
     "tsdown": "0.16.3",
     "typescript": "5.9.3",
     "vitest": "4.0.18"

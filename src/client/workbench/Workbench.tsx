@@ -1,5 +1,7 @@
 import { RoleAvatar } from '../roles/RoleAvatar.js'
 import { Mark } from '../Mark.js'
+import { TeamOffice } from './office/TeamOffice.js'
+import { Glyph } from './office/OfficeView.js'
 import { useMobileStack } from '../mobile.js'
 import { policyEditorTemplates } from '../../shared/policy-editor-templates.js'
 import type { LeaderPolicy } from '../../shared/index.js'
@@ -663,6 +665,12 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
     [focus, setFocus] = useState(() => restore?.seatId ?? ''),
     [add, setAdd] = useState(false)
   const single = mobile || layout === 'focus'
+  const [office, setOffice] = useState(false)
+  function openChat(id: string) {
+    setOffice(false)
+    setFocus(id)
+    if (!mobile) setLayout('focus')
+  }
   const [drawerMode, setDrawerMode] = useState<'focus' | 'pointer' | null>(() => restore?.drawerOpen ? 'focus' : null)
   const drawerOpen = drawerMode !== null
   const taskButton = useRef<HTMLButtonElement>(null)
@@ -730,7 +738,7 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
       keepSelection()
       col.scrollIntoView?.({ block: 'nearest', inline: 'start', behavior: 'instant' })
     }
-  }, [single])
+  }, [single, office])
   const defaults = usePaneWidths('workbench')
   const width = Math.min(960, Math.max(320, defaults.widths.column ?? 480))
   const columns = usePaneWidths('team.' + id + '.members')
@@ -791,9 +799,10 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
     setFocus(seatId)
   }, [keepSelection])
   const viewed = visibleSeats.find(s => s.seatId === viewedId)
-  useReadReceipt(loaded?.run.status === 'active' ? viewed?.currentSessionId : undefined)
+  useReadReceipt(!office && loaded?.run.status === 'active' ? viewed?.currentSessionId : undefined)
   useLayoutEffect(() => {
     if (!restore || !loaded) return
+    setOffice(false)
     const nextSeat = visibleSeats.some((s) => s.seatId === restore.seatId) ? restore.seatId : loaded.run.leaderSeatId
     setFocus(nextSeat)
     setDrawerMode(restore.drawerOpen ? 'focus' : null)
@@ -811,6 +820,7 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
     if (!workspaceSeat || !loaded) return
     const seat = visibleSeats.find(s => s.currentSessionId === workspaceSeat.sessionId)
     if (!seat) return
+    setOffice(false)
     setFocus(seat.seatId)
     if (!single) {
       keepSelection()
@@ -936,10 +946,13 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
           <strong title={run.title}>{run.title}</strong>
           <div className="rt-segment">
             {(['columns', 'focus'] as const).map(k => (
-              <button aria-pressed={layout === k} key={k} onClick={() => setLayout(k)}>
+              <button aria-pressed={!office && layout === k} key={k} onClick={() => { setOffice(false); setLayout(k) }}>
                 {t(k)}
               </button>
             ))}
+            <button type="button" className="rt-office-toggle" aria-pressed={office} onClick={()=>setOffice(true)}>
+              <Glyph name="office"/>{t('office')}
+            </button>
           </div>
         </div>
         {!federated && <button aria-label={t('addMember')} title={t('addMember')} className="rt-add-member" disabled={!active} onClick={() => setAdd(true)}>
@@ -961,7 +974,7 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
         activeDelegations={tasks.activeDelegations} busySeatIds={tasks.busySeatIds} backgroundJobSeatIds={tasks.backgroundJobSeatIds} hostBusySessionIds={hostBusySessionIds} hostBgJobSessionIds={hostBgJobSessionIds} pendingApprovalSeatIds={tasks.pendingApprovalSeatIds} interruptedSnapshot={tasks.interruptedSnapshot}
         onChanged={() => { team.refresh(); onMembersChanged() }} federated={federated} onInterrupt={(seat, turn) => { void interrupt.run(async () => {
         await call('interruptFederatedSeat', { runId: id, seatId: seat.seatId, expectedGeneration: seat.currentGeneration, expectedTurn: turn })
-      }) }} mobile={mobile ? { onBack, onLibrary, modelTrigger, onPanel: event => openPanel(undefined, event.detail === 0),
+      }) }} mobile={mobile ? { onBack, onLibrary, modelTrigger, office, toggleOffice: () => setOffice(!office), onPanel: event => openPanel(undefined, event.detail === 0),
         onSettings: () => showSettings(true), onAdd: () => federated ? setOrgEdit(true) : setAdd(true), taskButton, activeTaskCount } : undefined} seats={seats} active={active} target={target} selected={selected} pickSeat={pickSeat}
         canCoach={canCoachSeat} hasRole={hasRoleInLibrary} canReset={canResetSeat} canRemove={canRemoveSeat}
         onCoach={(seat) => {
@@ -1043,6 +1056,8 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
         <LeaderPolicySettings key={data.run.runId} run={data.run} federated={federated} refresh={team.refresh} />
       </Modal>}
       <div className="rt-floor">
+        {office && <TeamOffice key={id} refresh={team.refresh} team={data} seats={seats} tasks={tasks} busy={hostBusySessionIds} jobs={hostBgJobSessionIds}
+          target={target} onSelect={setFocus} onChat={openChat} onTasks={()=>openPanel()} />}
         <SingleColumnContext.Provider value={single}>
         <div ref={board} className={'rt-columns' + (single ? ' rt-single' : '')}
           onPointerDownCapture={releaseLock} onWheelCapture={releaseLock} onTouchMoveCapture={releaseLock} onKeyDownCapture={releaseLock}
@@ -1053,6 +1068,7 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
             if (id) setFocus(id)
           }}
           style={{
+            display: office ? 'none' : undefined,
             '--rt-column-width': defaults.widths.column ? width + 'px' : undefined,
             '--rt-count': Math.max(1, seats.length),
           } as React.CSSProperties}>
@@ -1069,7 +1085,7 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
                   seat={s}
                   team={data}
                   refresh={team.refresh}
-                  single={single} focused={target === s.seatId} parked={single && target !== s.seatId}
+                  single={single} focused={target === s.seatId} parked={office || (single && target !== s.seatId)}
                   formalSessionIds={formalSessionIds}
                   hostBusySessionIds={hostBusySessionIds}
                   hostBgJobSessionIds={hostBgJobSessionIds}
@@ -1084,7 +1100,7 @@ function TeamBoard({ run, roles, toggle, mobile, onBack, onLibrary, refreshTick 
           {!mobile && <PaneDivider kind="drawer" label={t('teamPanel')} pane="drawer" resize={defaults.resize} />}
           <TeamDrawer focusOnOpen={drawerMode === 'focus'} briefTarget={briefTarget} onOpenOrgTree={federated && active ? () => mobile ? setOrgEdit(true) : setForceOpenTick(tick => tick + 1) : undefined} mobile={mobile} ref={drawer} team={data} seats={seats} tasks={tasks} width={defaults.widths.drawer}
             close={() => closePanel()}
-            onOwner={id => { setFocus(id); if (!mobile) setLayout('focus'); closePanel() }} />
+            onOwner={id => { openChat(id); closePanel() }} />
         </>}
       </div>
       {orgEdit && active && federated && <OrgTreeEditor mode="edit" runId={id} roles={roles}
@@ -1117,6 +1133,7 @@ function MemberBar({ onOpenEditor, onOpenBrief, runId, teamTitle, roles, forceOp
   federated: boolean
   onInterrupt(seat: Seat, turn: number): void
   mobile?: {
+    office: boolean; toggleOffice(): void
     onBack(): void; onLibrary?: () => void; onPanel(event: React.MouseEvent<HTMLButtonElement>): void; onSettings(): void; onAdd(): void
     modelTrigger(): HTMLButtonElement | undefined | null
     taskButton: React.RefObject<HTMLButtonElement>; activeTaskCount: number
@@ -1348,6 +1365,8 @@ function MemberBar({ onOpenEditor, onOpenBrief, runId, teamTitle, roles, forceOp
       onClick={() => showPicker(true)}>
       {selected && <SeatLabel seat={selected} active={active} extraWorkingIds={hostBusySessionIds} />}<IconChevronDownOutlineRegular size={14} />
     </button>
+    <button className="rt-icon rt-office-toggle" type="button" aria-label={t(mobile.office?'officeBack':'office')}
+      aria-pressed={mobile.office} onClick={mobile.toggleOffice}><Glyph name={mobile.office?'chat':'office'}/></button>
     <button className="rt-icon rt-mobile-tasks" ref={mobile.taskButton} title={t('teamPanel')} aria-label={t('teamPanel')}
       aria-haspopup="dialog" onClick={mobile.onPanel}>
       <IconFlatListOutlineRegular size={18} />{mobile.activeTaskCount > 0 && <small>{mobile.activeTaskCount}</small>}

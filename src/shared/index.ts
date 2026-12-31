@@ -156,7 +156,18 @@ export type LeaderPolicy = z.infer<typeof leaderPolicy>
 // A bounded 160 × 160 PNG from the local canvas. No external URLs or SVG.
 export const roleAvatar = z.string().max(160_000)
   .regex(/^data:image\/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACg[A-Za-z0-9+/]{40,}={0,2}$/)
+export const officeLook = z.strictObject({
+  view: z.enum(['pixel', '3d']),
+  room: z.enum(['harbor', 'forest', 'orbit']),
+  cast: z.enum(['people', 'cats', 'robots', 'mix']),
+})
+export type OfficeLook = z.infer<typeof officeLook>
+export const defaultOffice: OfficeLook = { view:'pixel', room: 'harbor', cast: 'people' }
+export const costume = z.strictObject({ frames: z.int().min(1).max(8), image: roleAvatar })
+export type Costume = z.infer<typeof costume>
 export const indexRecords = {
+  team_offices: officeLook.extend({ runId: key, models: z.array(z.strictObject({ seatId: key, revision: key })) }),
+  team_costumes: costume.extend({ revision: key }),
   remote_broker: brokerRecord,
   remote_roles: chatRecord.extend({ roleId: fileId }),
   role_activity: z.strictObject({ roleId: fileId, visible: z.boolean(), read: z.array(z.string()).max(44) }),

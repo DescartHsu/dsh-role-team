@@ -507,12 +507,51 @@ export default class RoleTeamService extends TypertRemoteService implements Role
 
   @Remote async getTeam(request: Input<'getTeam'>) {
     const runtime = await this.readyRuntime()
-    if (this.federated?.hasRun(request.runId)) return this.federationCall(request.runId, fed => fed.legacyTeam(request.runId))
+    const office = this.index.offices.get(request.runId)
+    const appearance = office ? { office } : {}
+    if (this.federated?.hasRun(request.runId)) return this.federationCall(request.runId, fed => ({ ...fed.legacyTeam(request.runId), ...appearance }))
     const team = runtime.getTeam(request.runId)
     await runtime.native.retryLegacySessions(team.seats.map((seat) => seat.currentSessionId))
     const seats = new Set(team.seats.map(seat => seat.seatId))
     const formalSessionIds = this.index.generations.list().filter(g => seats.has(g.seatId)).map(g => g.sessionId)
-    return { ...team, formalSessionIds, capabilities: { schedules: Boolean(runtime.native.ctx.get('schedule')) } }
+    return { ...team, ...appearance, formalSessionIds, capabilities: { schedules: Boolean(runtime.native.ctx.get('schedule')) } }
+  }
+
+  // Office art stays outside role files and model prompts. Poll only its revision,
+  // and fetch the bitmap once when the seat's floor is visible.
+  @Remote async getOfficeModel(request: Input<'getOfficeModel'>) {
+    const {runId, seatId, revision} = runtimeMethods.getOfficeModel[0].parse(request)
+    await this.readyRuntime()
+    const team = this.index.offices.get(runId)
+    if (!team?.models.some(m => m.seatId === seatId && m.revision === revision)) return null
+    return this.index.costumes.get(revision) ?? null
+  }
+
+  @Remote async saveOffice(request: Input<'saveOffice'>) {
+    const {runId, change, ...look} = runtimeMethods.saveOffice[0].parse(request)
+    const runtime = await this.readyRuntime()
+    return runtime.ordered('office/' + runId, async () => {
+      const team = this.federated?.hasRun(runId)
+        ? await this.federationCall(runId, fed => fed.legacyTeam(runId)) : runtime.getTeam(runId)
+      const active = new Set(team.seats.filter(s => s.status === 'active').map(s => s.seatId))
+      if (team.run.status !== 'active' || (change && !active.has(change.seatId))) throw new Error('Inactive team or seat')
+      const previous = this.index.offices.get(runId)?.models ?? []
+      const models = previous.filter(m => m.seatId !== change?.seatId && active.has(m.seatId))
+      const revision = randomBytes(16).toString('hex')
+      if (change?.model) {
+        await this.index.costumes.put({ revision, ...change.model })
+        models.push({ seatId: change.seatId, revision })
+      }
+      const next = { runId, ...look, models }
+      try {
+        await this.index.offices.put(next)
+      } catch (error) {
+        if (change?.model) await this.index.costumes.delete(revision)
+        throw error
+      }
+      for (const old of previous) if (!models.includes(old)) await this.index.costumes.delete(old.revision)
+      return next
+    })
   }
 
   @Remote async updateLeaderPolicy(request: Input<'updateLeaderPolicy'>) {
@@ -594,8 +633,16 @@ export default class RoleTeamService extends TypertRemoteService implements Role
 
   @Remote async deleteTeam({ runId }: Input<'deleteTeam'>) {
     const runtime = await this.readyRuntime()
-    if (this.federated?.hasRun(runId)) return this.federationCall(runId, fed => fed.deleteTeam(runId))
-    return runtime.deleteTeam(runId)
+    return runtime.ordered('office/' + runId, async () => {
+      const removed = this.federated?.hasRun(runId) ? await this.federationCall(runId, fed => fed.deleteTeam(runId))
+        : await runtime.deleteTeam(runId)
+      const office = this.index.offices.get(runId)
+      if (removed && office) {
+        await this.index.offices.delete(runId)
+        for (const m of office.models) await this.index.costumes.delete(m.revision)
+      }
+      return removed
+    })
   }
 
   @Remote async addMember(request: Input<'addMember'>) {
