@@ -1,3 +1,4 @@
+import { Commute, pathFor } from './commute.js'
 import { Pixels, paintRoom, ink, cream, mint, type Point } from './room.js'
 import { station, lounge, type Actor } from './sprites.js'
 import type { OfficeLook } from '../../../shared/index.js'
@@ -86,7 +87,16 @@ function cat(p: Pixels, x: number, y: number, t: number, left: boolean) {
 }
 const oakShade = '#b9583c'
 
-function frame(p: Pixels, room: HTMLCanvasElement, grid: Plan, view: View, time: number) {
+function frame(
+  p: Pixels,
+  room: HTMLCanvasElement,
+  grid: Plan,
+  view: View,
+  time: number,
+  paths: Map<string, Commute>,
+  dt: number,
+  paused: boolean,
+) {
   p.ctx.drawImage(room, 0, 0)
   const { w, desks, h } = grid
   // A moving gull and reflected light stay in the central pane.
@@ -106,7 +116,11 @@ function frame(p: Pixels, room: HTMLCanvasElement, grid: Plan, view: View, time:
   desks.forEach((pos, i) => {
     const a = view.actors[i]
     if (a) positions.set(a.id, pos)
-    p.at(pos.x, pos.y, () => (a ? station(p, a, time, a.id === view.selected, view.night) : lounge(p, i)))
+    p.at(pos.x, pos.y, () =>
+      a
+        ? station(p, a, time, a.id === view.selected, view.night, pathFor(paths, a).step(a.state, dt, paused))
+        : lounge(p, i),
+    )
   })
   const u = (time / 24 + 0.32) % 2
   cat(p, 22 + (w - 44) * (u <= 1 ? u : 2 - u), h - 2, time, u > 1)
@@ -129,5 +143,10 @@ export function renderer(canvas: HTMLCanvasElement, grid: Plan, night: boolean, 
   if (!bg) return
   paintRoom(new Pixels(bg), grid.w, grid.h, night, style)
   const p = new Pixels(ctx)
-  return (view: View, t: number) => frame(p, room, grid, view, t)
+  let last = 0
+  const paths = new Map<string, Commute>()
+  return (view: View, t: number, paused: boolean) => {
+    frame(p, room, grid, view, t, paths, t - last, paused)
+    last = t
+  }
 }

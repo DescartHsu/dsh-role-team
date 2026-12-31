@@ -127,7 +127,12 @@ export function workshop() {
     const inverse = root.matrixWorld.clone().invert()
     const groups = new Map<T.BufferGeometry, T.Mesh[]>()
     root.traverse((o) => {
-      if (!(o instanceof T.Mesh) || !(o.material instanceof T.MeshStandardMaterial) || o.material.metalness > 0.1)
+      if (
+        !(o instanceof T.Mesh) ||
+        !(o.material instanceof T.MeshStandardMaterial) ||
+        o.material.transparent ||
+        o.material.metalness > 0.1
+      )
         return
       if (!groups.has(o.geometry)) groups.set(o.geometry, [])
       groups.get(o.geometry)!.push(o)

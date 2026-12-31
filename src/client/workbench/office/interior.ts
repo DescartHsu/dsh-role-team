@@ -172,9 +172,9 @@ export function interior(k: Workshop, scene: T.Scene, view: View, w: number, d: 
     plant(room, side * (w / 2 - 0.53), 0.041, d / 2 - 0.59, 1.25, side === 1 ? coral : ivory)
   }
   const sunLight = new T.DirectionalLight(night ? 0xa7caff : 0xffedd5, night ? 1.45 : 1.81)
-  sunLight.position.set(-4, 10, 4.5)
+  sunLight.position.set(-8, 20, 9)
   sunLight.castShadow = true
-  Object.assign(sunLight.shadow.camera, { left: -9, right: 9, top: 10, bottom: -10, near: 0.3, far: 26 })
+  Object.assign(sunLight.shadow.camera, { left: -23, right: 23, top: 23, bottom: -23, near: 0.3, far: 62 })
   sunLight.shadow.mapSize.set(1536, 1536)
   sunLight.shadow.normalBias = 0.022
   sunLight.shadow.bias = -0.00024

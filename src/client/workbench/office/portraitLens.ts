@@ -37,8 +37,8 @@ export function portraitLens(scene: T.Scene, room: T.Group, stations: T.Group[])
   scene.add(panel)
   let prev = ''
   return {
-    render(gl: T.WebGLRenderer, camera: T.Camera, selected: number, width: number, height: number) {
-      const key = [selected, width, height, ...camera.matrixWorld.elements].join()
+    render(gl: T.WebGLRenderer, camera: T.Camera, selected: number, width: number, height: number, partner = -1) {
+      const key = [selected, partner, width, height, ...camera.matrixWorld.elements].join()
       if (key !== prev) {
         const w = Math.ceil(width * 0.35),
           h = Math.ceil(height * 0.35)
@@ -47,7 +47,7 @@ export function portraitLens(scene: T.Scene, room: T.Group, stations: T.Group[])
         panel.visible = false
         room.visible = true
         stations.forEach((g, i) => {
-          g.visible = i !== selected && g.position.z <= stations[selected].position.z
+          g.visible = i !== selected && i !== partner && g.position.z <= stations[selected].position.z
         })
         gl.setRenderTarget(target)
         gl.render(scene, camera)
@@ -58,7 +58,7 @@ export function portraitLens(scene: T.Scene, room: T.Group, stations: T.Group[])
       room.visible = false
       panel.visible = true
       stations.forEach((g, i) => {
-        g.visible = i === selected
+        g.visible = i === selected || i === partner
       })
       gl.render(scene, camera)
     },

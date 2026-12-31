@@ -4,6 +4,12 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.2] - 2026-12-31
+
+- Expand the 3D office with partitioned desks, corridors, coffee and meeting rooms, a library, a sky garden, a discussion area and a furnished balcony. Add eight camera presets and panning.
+- Animate sitting for work, walking during breaks, coffee and paired high-fives for idle built-in characters. These visual effects never start agent tasks.
+- Import self-contained GLB characters per team and desk. Preserve the built-in look, pixel art and portraits when switching models.
+
 ## [0.9.1] - 2026-12-31
 
 - Add animated 3D characters with per-desk hairstyles, accessories and colors, plus a close-up camera with soft background focus.

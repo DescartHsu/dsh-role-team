@@ -1,3 +1,4 @@
+import { maxParts, partLength } from './office-model.js'
 import { z } from 'zod'
 import { brokerRecord, chatRecord } from './role-chat.js'
 import { discussion, exchangeSettings } from './exchange.js'
@@ -173,10 +174,13 @@ export const officeFigure = z.strictObject({
 export type OfficeFigure = z.infer<typeof officeFigure>
 export const costume = z.strictObject({ frames: z.int().min(1).max(8), image: roleAvatar })
 export type Costume = z.infer<typeof costume>
+export const modelPart=z.string().min(4).max(partLength).regex(/^[a-zA-Z0-9+/]+={0,2}$/)
 export const indexRecords = {
+  team_office_parts:z.strictObject({id:key,content:modelPart}),
   team_offices: officeLook.extend({
     runId: key, models: z.array(z.strictObject({ seatId: key, revision: key })),
     figures: z.array(z.strictObject({seatId:key, figure:officeFigure})).optional(),
+    meshes:z.array(z.strictObject({seatId:key,revision:key,parts:z.int().min(1).max(maxParts)})).optional(),
   }),
   team_costumes: costume.extend({ revision: key }),
   remote_broker: brokerRecord,

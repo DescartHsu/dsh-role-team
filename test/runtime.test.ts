@@ -748,6 +748,42 @@ it('upgrades a 0.9.0 portrait to a separate 3D look without losing the original 
   expect(await service.getOfficeModel({runId,...old.models[0]})).toMatchObject(model)
 })
 
+it('persists GLB chunks only on save and scopes reading, replacing and removal to one desk', async () => {
+  const { sampleGlb } = await import('./fixtures/office-model.js')
+  const { encodeModel } = await import('../src/client/workbench/office/assets.js')
+  const a = await newTeam('Model Studio')
+  const b = await newTeam('Other Studio')
+  const runId = a.run.runId, seatId = a.run.leaderSeatId
+  const desk = {runId, seatId}
+  const team = {runId, view:'3d', room:'forest',cast:'people'} as const
+  const parts = encodeModel(sampleGlb())
+  const stage = async () => {
+    const ticket = await service.stageOfficeModel({...desk,part:0,data:parts[0]})
+    await service.stageOfficeModel({...desk,part:1,data:parts[1],ticket})
+    return ticket
+  }
+  const ticket = await stage()
+  expect(service.index.officeParts.list()).toHaveLength(0)
+  await expect(service.saveOffice({...team,runId:b.run.runId,meshChange:{seatId:b.run.leaderSeatId,ticket}})).rejects.toThrow()
+  const saved = await service.saveOffice({...team,meshChange:{seatId,ticket}})
+  const revision=saved.meshes![0].revision
+  await ctx.fiber.dispose()
+  await boot()
+  expect((await service.getTeam({runId})).office?.meshes).toEqual(saved.meshes)
+  expect(JSON.stringify(await service.getTeam({runId})).length).toBeLessThan(100000)
+  expect(await service.readOfficePart({...desk,revision,part:1})).toBe(parts[1])
+  expect(await service.readOfficePart({...desk,runId:b.run.runId,revision,part:0})).toBeNull()
+  await service.saveOffice({...team,meshChange:{seatId,ticket:await stage()}})
+  expect(await service.readOfficePart({...desk,revision,part:1})).toBeNull()
+  expect(service.index.officeParts.list()).toHaveLength(2)
+  await service.saveOffice({...team,meshChange:{seatId,ticket:null}})
+  expect(service.index.officeParts.list()).toHaveLength(0)
+  await service.saveOffice({...team,meshChange:{seatId,ticket:await stage()}})
+  await service.archiveTeam({runId})
+  await service.deleteTeam({runId})
+  expect(service.index.officeParts.list()).toHaveLength(0)
+})
+
 it('keeps a role avatar across restart, separate from documents, peers and other revisions', async () => {
   const avatar = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACgAQAAAACjtFqAAAAAGUlEQVR4nO3BAQ0AAADCoPdP7ewBFAAAADcNIAABZ9loIwAAAABJRU5ErkJggg=='
   const ref = { roleId }

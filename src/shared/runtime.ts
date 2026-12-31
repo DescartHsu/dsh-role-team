@@ -1,4 +1,5 @@
 import { federationMethods } from './federation-rpc.js'
+import {maxParts} from './office-model.js'
 import { BRIEF_RAW_LIMIT } from './brief-length.js'
 import { bilingual } from './role-diff.js'
 import { z } from 'zod'
@@ -9,7 +10,7 @@ import { studyFocus, studySettings } from './study.js'
 import { background, jobId, taskId, knowledgePage } from './background.js'
 import { roleLayout } from './role-layout.js'
 import {
-  fileId, memoryMeta, memoryWriteFields, roleMeta, roleAvatar, officeFigure,
+  fileId, memoryMeta, memoryWriteFields, roleMeta, roleAvatar, officeFigure, modelPart,
   teamBrief,
   briefSaveResult,
   indexRecords,
@@ -100,7 +101,10 @@ export const runtimeMethods = {
   getTeamBrief: [run, teamBrief.nullable()],
   saveTeamBrief: [run.extend({ text: z.string().max(BRIEF_RAW_LIMIT, `Team brief exceeds ${BRIEF_RAW_LIMIT} raw characters. Keep long logs in a workspace file and link to it.`), expectedHash: hash.nullable() }), briefSaveResult],
   getTeam: [run, team.extend({ office: indexRecords.team_offices.optional(), engine: z.enum(['native-tree-v1', 'federated-roots-v1']).optional(), capabilities: z.strictObject({ schedules: z.boolean() }).optional(), formalSessionIds: z.array(id).optional() })],
-  saveOffice: [indexRecords.team_offices.omit({ models: true, figures: true }).extend({
+  stageOfficeModel: [run.extend({seatId:id,part:z.int().min(0).lt(maxParts),ticket:id.optional(),data:modelPart}),id],
+  readOfficePart: [run.extend({seatId:id,revision:id,part:z.int().min(0).lt(maxParts)}),modelPart.nullable()],
+  saveOffice: [indexRecords.team_offices.omit({ models: true, figures: true, meshes:true }).extend({
+    meshChange:z.strictObject({seatId:id,ticket:id.nullable()}).optional(),
     figureChange: z.strictObject({seatId: id, figure: officeFigure.nullable()}).optional(),
     change: z.strictObject({seatId: id, model: indexRecords.team_costumes.omit({revision:true}).nullable()}).optional(),
   }), indexRecords.team_offices],

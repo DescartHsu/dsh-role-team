@@ -693,7 +693,7 @@ function mockAvatarUpload() {
   const avatar = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACgAQAAAACjtFqAAAAAGUlEQVR4nO3BAQ0AAADCoPdP7ewBFAAAADcNIAABZ9loIwAAAABJRU5ErkJggg=='
   const close = vi.fn(), drawImage = vi.fn()
   vi.stubGlobal('createImageBitmap', async () => ({ width: 480, height: 320, close }))
-  const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D)
+  const context = vi.spyOn(HTMLCanvasElement.prototype as {getContext(kind:'2d'):CanvasRenderingContext2D|null}, 'getContext').mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D)
   const png = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(avatar)
   return { avatar, drawImage, close, restore() { context.mockRestore(); png.mockRestore() } }
 }
@@ -2194,6 +2194,28 @@ it.each(['focus', 'columns'] as const)('resizes and restores the team drawer in 
   expect(localStorage.getItem('dsh.roleTeam.widths.workbench')).toBeNull()
   fireEvent.click(opener)
   expect(separator()).toBeNull()
+})
+
+it('keeps the just-saved office when reopening settings before the next team refresh', async () => {
+  installTestStorage()
+  const run = { runId: 'a', title: 'Studio', status: 'active', leaderSeatId: 'lead', rootSessionId: 'lead-session' }
+  const seats = [seat('lead', null)]
+  const h = harness(vi.fn(async (method: string) => {
+    if (method === 'listTeams') return [run]
+    if (method === 'getTeam') return { run, seats }
+    if (method === 'saveOffice') return { runId: run.runId, room: 'forest', view: 'pixel', cast: 'people', models: [] }
+    return []
+  }))
+  h.mount(<Workbench roles={[]} />)
+  fireEvent.click(await screen.findByText(en.ui.office))
+  fireEvent.click(screen.getByTitle(en.ui.officeDesign))
+  fireEvent.click(screen.getByText(en.ui.officeForest))
+  fireEvent.click(screen.getByText(en.ui.officePixel))
+  fireEvent.click(within(document.querySelector('.rt-bay-design') as HTMLElement).getByText(en.ui.save))
+  await waitFor(() => expect(document.querySelector('.rt-bay-design')).toBeNull())
+  fireEvent.click(screen.getByTitle(en.ui.officeDesign))
+  expect(screen.getByText(en.ui.officeForest).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByText(en.ui.officePixel).getAttribute('aria-pressed')).toBe('true')
 })
 
 it('opens the team office, follows live approvals and opens a seat on the next floor', async () => {

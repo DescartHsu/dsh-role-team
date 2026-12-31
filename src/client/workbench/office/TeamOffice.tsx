@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react'
 import { useUi, useLoad, type Seat, type Team } from '../../ui.js'
+import { encodeModel, fetchMesh } from './assets.js'
 import { capacity } from './scene.js'
 import { RoleAvatar } from '../../roles/RoleAvatar.js'
 import { useOfficeActivity } from '../activity.js'
@@ -31,6 +33,14 @@ export function TeamOffice({
 }) {
   const { t, call } = useUi()
   const runId = team.run.runId
+  // A second edit can start before getTeam has refreshed. Use the confirmed
+  // save response until the host sends a new office snapshot.
+  const source = JSON.stringify([runId, team.office])
+  const [confirmed, setConfirmed] = useState<{ source: string; value: NonNullable<Team['office']> }>()
+  const office = confirmed?.source === source ? confirmed.value : team.office
+  useEffect(() => {
+    setConfirmed((current) => (current?.source === source ? current : undefined))
+  }, [source])
   const floor = Math.floor(
     Math.max(
       0,
@@ -38,7 +48,7 @@ export function TeamOffice({
     ) / capacity,
   )
   const ids = new Set(seats.slice(floor * capacity, (floor + 1) * capacity).map((s) => s.seatId))
-  const custom = team.office?.models.filter((m) => ids.has(m.seatId)) ?? []
+  const custom = office?.models.filter((m) => ids.has(m.seatId)) ?? []
   const art = useLoad(
     JSON.stringify([runId, custom]),
     async () =>
@@ -48,6 +58,19 @@ export function TeamOffice({
         ),
       ),
   )
+  const models = office?.meshes?.filter((m) => ids.has(m.seatId)) ?? []
+  const meshes = useLoad(JSON.stringify([runId, models]), async () => {
+    const results = await Promise.all(
+      models.map(async (m) => {
+        const { seatId, revision } = m
+        const asset = await fetchMesh(m, (part) =>
+          call('readOfficePart', { runId, seatId, revision, part }),
+        ).catch(() => undefined)
+        return [seatId, asset] as const
+      }),
+    )
+    return new Map(results)
+  })
   const activity = useOfficeActivity(
     seats.map((s) => s.currentSessionId),
     busy,
@@ -87,8 +110,10 @@ export function TeamOffice({
       name: s.displayName,
       roleId: s.roleId,
       lead: id === team.run.leaderSeatId,
+      mesh: meshes.data?.get(id),
+      hasMesh: models.some((m) => m.seatId === id),
       art: art.data?.get(id) ?? undefined,
-      figure: team.office?.figures?.find((f) => f.seatId === id)?.figure,
+      figure: office?.figures?.find((f) => f.seatId === id)?.figure,
       custom: custom.some((m) => m.seatId === id),
     }
   })
@@ -102,12 +127,19 @@ export function TeamOffice({
       members={members}
       selected={target}
       links={links}
-      settings={team.office}
-      artError={!!art.error}
+      settings={office}
+      artError={!!art.error || !!meshes.error || (!!meshes.data && [...meshes.data.values()].some((v) => !v))}
       save={
         running && current
           ? async (draft) => {
-              await call('saveOffice', {
+              let ticket: string | undefined
+              if (draft.mesh) {
+                for (const [part, data] of encodeModel(draft.mesh.bytes).entries()) {
+                  ticket = await call('stageOfficeModel', { runId, seatId: draft.seatId, ticket, part, data })
+                }
+              }
+              const value = await call('saveOffice', {
+                ...(draft.mesh !== undefined && { meshChange: { seatId: draft.seatId, ticket: ticket ?? null } }),
                 runId,
                 ...draft.look,
                 ...(draft.figure !== undefined && {
@@ -117,6 +149,7 @@ export function TeamOffice({
                   change: { seatId: draft.seatId, model: draft.model },
                 }),
               })
+              setConfirmed({ source, value })
               refresh()
             }
           : undefined

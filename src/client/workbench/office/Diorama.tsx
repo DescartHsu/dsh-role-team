@@ -1,5 +1,9 @@
 import * as T from 'three'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { Commute } from './commute.js'
+import { gallery } from './commons.js'
+import { Relay } from './relay.js'
+import { wing, deck, type Zone } from './rooms.js'
 import { studio } from './studio.js'
 import { portraitLens } from './portraitLens.js'
 import type { View } from './scene.js'
@@ -11,29 +15,43 @@ export function Diorama({
   paused,
   close,
   labels,
+  zone,
+  pan,
   onError,
+  modelError,
 }: {
   view: View
   width: number
   height: number
   paused: boolean
   close: boolean
+  zone: Zone
+  pan: boolean
   labels: React.RefObject<HTMLDivElement>
   onError(): void
+  modelError(): void
 }) {
+  const clock = useRef(0)
+  const relay = useRef(new Relay())
+  const paths = useRef(new Map<string, Commute>())
   const ref = useRef<HTMLCanvasElement>(null)
-  const current = useRef({ view, width, height, paused })
+  const current = useRef({ view, width, height, paused, zone, pan })
   const repaint = useRef<() => void>()
   const [reset, setReset] = useState(0)
   const portrait = width / height < 1.12
+  const layout = JSON.stringify([portrait, view.actors.map((a) => a.id)])
+  useEffect(() => {
+    paths.current.clear()
+    relay.current = new Relay()
+  }, [layout])
   const signature = JSON.stringify([
     view.room,
     view.night,
     portrait,
-    view.actors.map((a) => [a.id, a.skin, a.cast, a.lead, a.figure]),
+    view.actors.map((a) => [a.id, a.skin, a.cast, a.lead, a.figure, a.mesh?.revision]),
   ])
   useLayoutEffect(() => {
-    current.current = { view, width, height, paused }
+    current.current = { view, width, height, paused, zone, pan }
   })
   useEffect(() => {
     const canvas = ref.current
@@ -52,19 +70,56 @@ export function Diorama({
     gl.shadowMap.autoUpdate = false
     gl.shadowMap.needsUpdate = true
     const scene = new T.Scene()
-    const camera = new T.PerspectiveCamera(26, 1, 0.1, 115)
-    const floor = studio(scene, current.current.view, portrait)
+    const camera = new T.PerspectiveCamera(26, 1, 0.1, 500)
+    const floor = studio(
+      scene,
+      current.current.view,
+      portrait,
+      paths.current,
+      relay.current,
+      () => {
+        gl.shadowMap.needsUpdate = true
+        repaint.current?.()
+      },
+      modelError,
+    )
     const lens = close ? portraitLens(scene, floor.room, floor.stations) : undefined
-    let azimuth = close ? -0.22 : portrait ? 0.054 : 0.199,
+    let azimuth = close ? -0.22 : portrait ? 0.04 : 0.091,
       elevation = close ? 0.134 : portrait ? 0.786 : 0.704,
       zoom = 1
     const pointers = new Map<number, { x: number; y: number }>()
     let last = performance.now(),
-      elapsed = 0,
+      elapsed = clock.current,
       frame = 0,
       pw = 0,
       ph = 0
+    let previous = elapsed,
+      shadowTime = 0,
+      unit = 1
+    const offset = new T.Vector3()
+    let lastZone: Zone | undefined
     const project = () => {
+      const { zone } = current.current
+      if (lastZone !== zone && !close) {
+        zoom = 1
+        offset.set(0, 0, 0)
+        azimuth =
+          zone === 'cafe'
+            ? -0.22
+            : zone === 'meeting'
+              ? 0.22
+              : zone === 'terrace'
+                ? 0.35
+                : zone === 'library'
+                  ? -0.16
+                  : zone === 'forum'
+                    ? 0.18
+                    : portrait
+                      ? 0.03
+                      : 0.065
+        elevation = zone === 'terrace' ? 0.456 : zone === 'overview' ? (portrait ? 0.894 : 0.514) : 0.617
+        lastZone = zone
+      }
       const { view, width, height } = current.current
       if (width !== pw || height !== ph) {
         const target = window.devicePixelRatio || 1
@@ -76,14 +131,83 @@ export function Diorama({
       const sa = Math.abs(Math.sin(azimuth)),
         ca = Math.abs(Math.cos(azimuth))
       const aspect = width / height
-      const span = (floor.w * ca + floor.d * sa + 1.27) / aspect
-      const tall = (floor.d * ca + floor.w * sa) * Math.sin(elevation) + 4.49 * Math.cos(elevation) + 1.39
+      const side = zone === 'cafe' || zone === 'meeting'
+      const patio = zone === 'terrace'
+      const back = zone === 'library' || zone === 'garden' || zone === 'forum'
+      const regionW = back
+        ? floor.w / 3
+        : side
+          ? wing + 1.29
+          : zone === 'desks'
+            ? floor.span
+            : patio
+              ? Math.min(floor.w, Math.max(8, aspect * 8))
+              : floor.w
+      const regionD = back
+        ? gallery
+        : side
+          ? Math.min(floor.d, 10.5)
+          : patio
+            ? deck
+            : zone === 'desks'
+              ? floor.d
+              : floor.depth
+      const span = ((regionW * ca + regionD * sa) * (zone === 'overview' ? 1.116 : 1) + 1.27) / aspect
+      const tall =
+        (regionD * ca + regionW * sa) * Math.sin(elevation) +
+        (side || patio || back ? 3.34 : 4.49) * Math.cos(elevation) +
+        (zone === 'overview' ? 2.15 : 1.39)
+      const cx = side
+        ? ((zone === 'cafe' ? -1 : 1) * (floor.span + wing)) / 2
+        : back
+          ? (floor.w / 3) * (zone === 'library' ? -1 : zone === 'forum' ? 1 : 0)
+          : patio
+            ? floor.w * 0.315
+            : 0
+      const cz = patio
+        ? (floor.d + deck) / 2
+        : zone === 'overview'
+          ? (deck - gallery) / 2 + 0.98
+          : back
+            ? -(floor.d + gallery) / 2
+            : side
+              ? -floor.d / 2 + 5.92
+              : 0
+      offset.x = T.MathUtils.clamp(offset.x, -floor.w / 2 - cx, floor.w / 2 - cx)
+      offset.z = T.MathUtils.clamp(offset.z, -floor.d / 2 - gallery - cz, floor.d / 2 + deck - cz)
+      const center = new T.Vector3(cx, 1.49, cz).add(offset)
+      floor.update(view, elapsed, close, elapsed - previous, current.current.paused)
+      previous = elapsed
+      clock.current = elapsed
+      if (elapsed - shadowTime > 0.22 || current.current.paused) {
+        gl.shadowMap.needsUpdate = true
+        shadowTime = elapsed
+      }
       const focus = close && floor.anchors.get(view.selected)
-      const frameSpan = (focus ? Math.max(2.89, 2.53 / aspect) : Math.max(span, tall)) / zoom
+      const standing = floor.poses.get(view.selected)?.standing || 0
+      const pair = floor.relay.pair
+      const duo =
+        focus && pair && pair.elapsed >= 0 && (pair.left === view.selected || pair.right === view.selected)
+          ? pair
+          : undefined
+      const partner = duo
+        ? view.actors.findIndex((a) => a.id === (duo.left === view.selected ? duo.right : duo.left))
+        : -1
+      const frameSpan =
+        (duo
+          ? Math.max(4.79, 4.62 / aspect)
+          : focus
+            ? Math.max(2.89 + 1.19 * standing, 2.53 / aspect)
+            : Math.max(span, tall)) / zoom
+      unit = frameSpan / height
       camera.aspect = aspect
       camera.fov = focus ? 27 : 14
       const dist = (0.5 * frameSpan) / Math.tan((camera.fov * Math.PI) / 360)
-      const target = focus ? new T.Vector3(focus.x - 0.194, 1.977, focus.z - 1.499) : new T.Vector3(0, 1.49, 0)
+      const target = duo
+        ? new T.Vector3(duo.center.x, 1.88, duo.center.z)
+        : focus
+          ? new T.Vector3(focus.x + 0.076, focus.y + 1.197 - standing * 0.43, focus.z + 0.361)
+          : center
       camera.position
         .set(
           Math.sin(azimuth) * Math.cos(elevation),
@@ -95,7 +219,6 @@ export function Diorama({
       camera.lookAt(target)
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
-      floor.update(view, elapsed, close)
       if (lens && focus)
         lens.render(
           gl,
@@ -103,23 +226,35 @@ export function Diorama({
           view.actors.findIndex((a) => a.id === view.selected),
           width,
           height,
+          partner,
         )
       else gl.render(scene, camera)
       const nodes = labels.current?.children
+      const compact = !close && height / frameSpan < 34
       if (nodes)
         view.actors.forEach((a, i) => {
-          const point = floor.anchors.get(a.id)?.clone().project(camera)
+          const pose = floor.poses.get(a.id)!
+          const point = floor.anchors
+            .get(a.id)
+            ?.clone()
+            .add(
+              new T.Vector3(
+                0.27 * (1 - pose.standing),
+                -0.492 - 0.711 * pose.standing,
+                1.86 * (1 - pose.standing) + 0.22 * pose.standing,
+              ),
+            )
+            .project(camera)
           const button = nodes[i] as HTMLElement | undefined
           if (!button || !point) return
-          button.hidden = close && a.id !== view.selected
+          button.toggleAttribute('data-compact', compact)
+          button.hidden = close ? a.id !== view.selected : Math.abs(point.x) > 1.025 || Math.abs(point.y) > 1.12
           button.style.left = close ? '50%' : (point.x + 1) * 50 + '%'
-          button.style.top = close
-            ? '94%'
-            : (1 - point.y) * height * 0.5 -
-              (i < view.actors.length - (portrait ? 2 : 3) ? Math.max(8, height * 0.053) : 0) +
-              'px'
-          button.style.width = Math.min(170, (2.87 * height) / frameSpan) + 'px'
-          button.style.height = close ? '32px' : Math.min(166, (2.92 * height) / frameSpan) + 'px'
+          button.style.top = close ? '94%' : (1 - point.y) * height * 0.5 + 6 + 'px'
+          button.style.width = Math.max(width < 631 ? 44 : 84, Math.min(170, (3.38 * height) / frameSpan)) + 'px'
+          button.style.height = close
+            ? '32px'
+            : Math.min(166, ((2.92 + 0.68 * pose.standing) * height) / frameSpan) + 'px'
         })
     }
     const step = (now: number) => {
@@ -150,7 +285,16 @@ export function Diorama({
       const other = Array.from(pointers.values()).find((p) => p !== drag)
       if (other) {
         const span = Math.max(1, Math.hypot(drag.x - other.x, drag.y - other.y))
-        zoom = T.MathUtils.clamp((zoom * Math.hypot(e.clientX - other.x, e.clientY - other.y)) / span, 0.7, 1.75)
+        zoom = T.MathUtils.clamp(
+          (zoom * Math.hypot(e.clientX - other.x, e.clientY - other.y)) / span,
+          0.7,
+          close ? 1.75 : 4.5,
+        )
+      } else if (!close && (current.current.pan || e.shiftKey)) {
+        const x = (e.clientX - drag.x) * unit,
+          z = ((e.clientY - drag.y) * unit) / Math.sin(elevation)
+        offset.x -= x * Math.cos(azimuth) + z * Math.sin(azimuth)
+        offset.z -= z * Math.cos(azimuth) - x * Math.sin(azimuth)
       } else {
         azimuth = T.MathUtils.clamp(
           azimuth - (e.clientX - drag.x) * 0.009,
@@ -165,7 +309,7 @@ export function Diorama({
     const wheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) return
       e.preventDefault()
-      zoom = T.MathUtils.clamp(zoom * Math.exp(-e.deltaY * 0.001), 0.7, 1.75)
+      zoom = T.MathUtils.clamp(zoom * Math.exp(-e.deltaY * 0.001), 0.7, close ? 1.75 : 4.5)
       project()
     }
     const lost = (e: Event) => {
@@ -195,6 +339,13 @@ export function Diorama({
       gl.dispose()
     }
   }, [signature, reset, close])
-  useEffect(() => repaint.current?.(), [view, width, height, paused])
-  return <canvas ref={ref} aria-hidden="true" onDoubleClick={() => setReset((r) => r + 1)} />
+  useEffect(() => repaint.current?.(), [view, width, height, paused, zone, pan])
+  return (
+    <canvas
+      ref={ref}
+      style={{ cursor: pan && !close ? 'move' : 'grab' }}
+      aria-hidden="true"
+      onDoubleClick={() => setReset((r) => r + 1)}
+    />
+  )
 }

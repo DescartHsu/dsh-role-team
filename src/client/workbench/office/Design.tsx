@@ -6,7 +6,14 @@ import type { Member } from './OfficeView.js'
 
 import { preset } from './preset.js'
 import { styleSeed } from './sprites.js'
-export type Draft = { figure?: OfficeFigure | null; look: OfficeLook; seatId: string; model?: Costume | null }
+import { fromFile, type MeshFile } from './assets.js'
+export type Draft = {
+  mesh?: MeshFile | null
+  figure?: OfficeFigure | null
+  look: OfficeLook
+  seatId: string
+  model?: Costume | null
+}
 export type Customize = { settings?: OfficeLook; save?: (draft: Draft) => Promise<void> }
 
 export function useSheets(members: Member[], draft?: Draft) {
@@ -59,6 +66,9 @@ export function Design({
   setLocked(v: boolean): void
 }) {
   const input = useRef<HTMLInputElement>(null)
+  const modelInput = useRef<HTMLInputElement>(null)
+  const file = draft.mesh === undefined ? member.mesh : draft.mesh
+  const imported = draft.mesh === undefined ? member.hasMesh || member.mesh : !!draft.mesh
   const [frames, setFrames] = useState(member.art?.frames ?? 1)
   const [error, setError] = useState('')
   const process = async (work: () => Promise<void>, failure: string) => {
@@ -111,6 +121,48 @@ export function Design({
         })}
       </div>
       {look.view === '3d' && (
+        <div className="rt-studio-figure">
+          <input
+            hidden
+            type="file"
+            ref={modelInput}
+            accept=".glb,model/gltf-binary"
+            onChange={(e) => {
+              const value = e.currentTarget.files?.[0]
+              e.currentTarget.value = ''
+              if (value)
+                void process(
+                  async () => update({ ...draft, mesh: await fromFile(value) }),
+                  t('officeMeshInvalid'),
+                )
+            }}
+          />
+          <button
+            type="button"
+            title={t('officeMeshHint')}
+            disabled={locked}
+            onClick={() => modelInput.current?.click()}
+          >
+            {t(imported ? 'officeMeshReplace' : 'officeMeshUpload')}
+          </button>
+          {imported && (
+            <button type="button" disabled={locked} onClick={() => update({ ...draft, mesh: null })}>
+              {t('officeMeshRemove')}
+            </button>
+          )}
+          {file ? (
+            <small>
+              {t('officeMeshLoaded')} · {file.clips.includes('idle') ? 'Idle' : t('officeMeshStill')} ·{' '}
+              {file.clips.includes('walk') ? 'Walk' : t('officeMeshStep')} ·{' '}
+              {file.clips.includes('sit') ? 'Sit' : t('officeMeshStand')}
+            </small>
+          ) : (
+            <small>{t('officeMeshHint')}</small>
+          )}
+          {locked && <small role="status">{t('officeMeshBusy')}</small>}
+        </div>
+      )}
+      {look.view === '3d' && !imported && (
         <div className="rt-studio-figure">
           <strong title={member.name}>{member.name}</strong>
           <select
@@ -247,7 +299,9 @@ export function Design({
       {error ? (
         <small role="alert">{error}</small>
       ) : (
-        <small>{t(look.view === '3d' ? 'officePortraitHint' : 'officeHint')}</small>
+        <small>
+          {t(look.view === '3d' ? (imported ? 'officeMeshPortrait' : 'officePortraitHint') : 'officeHint')}
+        </small>
       )}
     </div>
   )

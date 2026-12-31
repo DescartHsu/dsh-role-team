@@ -11,6 +11,7 @@ export type Actor = {
   lead: boolean
   cast: OfficeLook['cast']
   sheet?: Sheet
+  mesh?: import('./assets.js').MeshFile
   figure?: OfficeFigure
 }
 export function model(a: Actor) {
@@ -39,26 +40,29 @@ export function styleSeed(key: string) {
   return seed
 }
 
-function person(p: Pixels, a: Actor, t: number) {
+function person(p: Pixels, a: Actor, t: number, pose: import('./commute.js').Pose) {
   const b = p.box.bind(p)
   const [hair, light, jacket, trim] = outfits[a.skin % outfits.length]
   const [skin, shadow] = faces[(a.skin >>> 5) % 4]
   const style = (a.skin >>> 2) % 5
-  const working = a.state === 'seatWorking'
+  const working = pose.settled
   const sip = a.state === 'seatIdle' && t % 8 > 6
   const tilt = Math.round(Math.sin(t * 1.9) + (working ? Math.sin(t * 7) * 0.55 : 0))
   const look = working || t % 9 > 4 ? 1 : 0
   const kind = model(a)
-  // Padded chair, collar and short sleeves
-  p.round(-17, -14, 35, 34, ink, 4)
-  p.round(-15, -12, 31, 30, '#445579', 3)
-  b(-13, -10, 27, 3, '#637d9a')
   if (a.sheet) {
     const { frames, source } = a.sheet
     const { x, y, size } = tile(frames, Math.floor(t * (working ? 7 : 4)) % frames)
     p.ctx.imageSmoothingEnabled = false
     p.ctx.drawImage(source, x, y, size, size, -21, -25 + tilt, 42, 42)
     return
+  }
+  if (pose.standing > 0.1) {
+    for (const side of [-1, 1]) {
+      const step = Math.round(Math.sin(pose.stride) * pose.walk * 3 * side)
+      b(side * 6 - 3, 20, 6, 6 + step, ink)
+      b(side * 6 - 3, 25 + step, 7, 3, cream)
+    }
   }
   p.round(-13, 3, 27, 20, ink, 3)
   p.round(-11, 4, 23, 17, jacket, 3)
@@ -178,10 +182,17 @@ function mug(p: Pixels, x: number, y: number, color: string) {
   p.box(x - 2, y - 5, 1, 3, cream)
 }
 
-export function station(p: Pixels, actor: Actor, time: number, selected: boolean, night: boolean) {
+export function station(
+  p: Pixels,
+  actor: Actor,
+  time: number,
+  selected: boolean,
+  night: boolean,
+  pose: import('./commute.js').Pose,
+) {
   const b = p.box.bind(p)
   const t = time + (actor.skin % 29) * 0.73
-  const work = actor.state === 'seatWorking'
+  const work = pose.settled
   const alert = actor.state === 'seatApproval' || actor.state === 'resetting'
   const idle = actor.state === 'seatIdle'
   const dark = actor.state === 'archived'
@@ -222,7 +233,21 @@ export function station(p: Pixels, actor: Actor, time: number, selected: boolean
   b(-21, -20, 29, 7, ink)
   b(-20, -19, 27, 4, '#b4c5c6')
   for (let k = 0; k < 8; k++) b(-18 + k * 3, -19, 1, 2, '#695675')
-  p.at(-8, -35, () => person(p, actor, t))
+  p.at(-8, -35, () => {
+    p.round(-17, -14, 35, 34, ink, 4)
+    p.round(-15, -12, 31, 30, '#445579', 3)
+    b(-13, -10, 27, 3, '#637d9a')
+  })
+  const drawPerson = () =>
+    p.at(
+      -8 + Math.round((pose.x + 0.27) * 24),
+      -35 + Math.round(-pose.standing * 10 + (pose.z + 0.515) * 13 + pose.walk * Math.sin(pose.stride * 2) * 1.7),
+      () => {
+        if (pose.standing > 0.6) p.ellipse(0, 26, 15, 3, '#2814323f')
+        person(p, actor, t, pose)
+      },
+    )
+  if (pose.x < 1.89) drawPerson()
   b(-20, -14, 26, 1, '#b7bcc2')
   for (let k = 0; k < 7; k++) b(-19 + k * 4, -15, 2, 1, '#e5dcca')
   // Monitor on a swivel stand, with a changing progress display
@@ -255,6 +280,7 @@ export function station(p: Pixels, actor: Actor, time: number, selected: boolean
     }
   } else plant(p, -35, -19, true)
   if (!idle || t % 8 <= 6) mug(p, 37, -14, actor.skin % 2 ? '#77d5db' : '#f88364')
+  if (pose.x >= 1.89) drawPerson()
   if (alert || actor.state === 'seatUnread' || actor.state === 'seatDelegated') {
     p.at(26, -56 + Math.round(Math.sin(t * 3) * 2), () => {
       p.round(-11, -9, 23, 16, ink, 3)

@@ -23,6 +23,7 @@ import { reviewTeams } from './training/team-review.js'
 import { runtimeMethods, type Input } from '../shared/runtime.js'
 import { emptyRoleLayout, roleLayout, type RoleLayout } from '../shared/role-layout.js'
 import { defaultRoleDir, RoleStore } from './role-store/index.js'
+import { OfficeUploads,dropModel } from './office-model.js'
 import { repository, teamDomain } from './storage/index.js'
 import {
   modelPreset,
@@ -527,15 +528,36 @@ export default class RoleTeamService extends TypertRemoteService implements Role
     return this.index.costumes.get(revision) ?? null
   }
 
+  private uploads=new OfficeUploads()
+
+  @Remote async stageOfficeModel(request:Input<'stageOfficeModel'>){
+    const input=runtimeMethods.stageOfficeModel[0].parse(request)
+    const runtime=await this.readyRuntime()
+    if(input.part===0){
+      const team=this.federated?.hasRun(input.runId)
+        ? await this.federationCall(input.runId, fed => fed.legacyTeam(input.runId)) : runtime.getTeam(input.runId)
+      if(team.run.status!=='active'||!team.seats.some(s=>s.seatId===input.seatId&&s.status==='active'))throw Error('Inactive team or seat')
+    }
+    return this.uploads.append(input)
+  }
+
+  @Remote async readOfficePart(request:Input<'readOfficePart'>){
+    const {runId,seatId,revision,part}=runtimeMethods.readOfficePart[0].parse(request)
+    await this.readyRuntime()
+    const ref=this.index.offices.get(runId)?.meshes?.find(m=>m.seatId===seatId&&m.revision===revision)
+    if(!ref||part>=ref.parts)return null
+    return this.index.officeParts.get(revision+'-'+part)?.content??null
+  }
+
   @Remote async saveOffice(request: Input<'saveOffice'>) {
-    const {runId, change, figureChange, ...look} = runtimeMethods.saveOffice[0].parse(request)
+    const {runId, change, figureChange,meshChange, ...look} = runtimeMethods.saveOffice[0].parse(request)
     const runtime = await this.readyRuntime()
     return runtime.ordered('office/' + runId, async () => {
       const team = this.federated?.hasRun(runId)
         ? await this.federationCall(runId, fed => fed.legacyTeam(runId)) : runtime.getTeam(runId)
       const active = new Set(team.seats.filter(s => s.status === 'active').map(s => s.seatId))
       if (team.run.status !== 'active' || (change && !active.has(change.seatId)) ||
-        (figureChange && !active.has(figureChange.seatId))) throw new Error('Inactive team or seat')
+        (figureChange && !active.has(figureChange.seatId)) || (meshChange && !active.has(meshChange.seatId))) throw new Error('Inactive team or seat')
       const saved = this.index.offices.get(runId)
       const figures = (saved?.figures ?? []).filter(f => f.seatId !== figureChange?.seatId && active.has(f.seatId))
       if (figureChange?.figure) figures.push({seatId: figureChange.seatId, figure: figureChange.figure})
@@ -546,15 +568,23 @@ export default class RoleTeamService extends TypertRemoteService implements Role
         await this.index.costumes.put({ revision, ...change.model })
         models.push({ seatId: change.seatId, revision })
       }
+      const meshes=(saved?.meshes??[]).filter(m=>active.has(m.seatId)&&m.seatId!==meshChange?.seatId)
+      let added:typeof meshes[number]|undefined
       const next = { runId, ...look, models, ...(figures.length ? {figures} : {}) }
       try {
-        await this.index.offices.put(next)
+        if(meshChange?.ticket){
+          added=await this.uploads.store(this.index,runId,meshChange.seatId,meshChange.ticket)
+          meshes.push(added)
+        }
+        await this.index.offices.put({...next,...(meshes.length?{meshes}:{})})
       } catch (error) {
+        if(added)await dropModel(this.index,added)
         if (change?.model) await this.index.costumes.delete(revision)
         throw error
       }
       for (const old of previous) if (!models.includes(old)) await this.index.costumes.delete(old.revision)
-      return next
+      for(const old of saved?.meshes??[])if(!meshes.includes(old))await dropModel(this.index,old)
+      return {...next,...(meshes.length?{meshes}:{})}
     })
   }
 
@@ -644,6 +674,7 @@ export default class RoleTeamService extends TypertRemoteService implements Role
       if (removed && office) {
         await this.index.offices.delete(runId)
         for (const m of office.models) await this.index.costumes.delete(m.revision)
+        for (const m of office.meshes??[]) await dropModel(this.index,m)
       }
       return removed
     })

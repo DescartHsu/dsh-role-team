@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { defaultOffice, type Costume, type OfficeFigure } from '../../../shared/index.js'
 import { Design, edit, useSheets, type Customize, type Draft } from './Design.js'
+import type { Zone } from './rooms.js'
 import type { Ui } from '../../ui.js'
 import { capacity, plan, renderer, type Link, type Plan, type View } from './scene.js'
 import { styleSeed, type OfficeState } from './sprites.js'
@@ -12,6 +13,8 @@ export type Member = {
   lead: boolean
   detail?: string
   roleId?: string | null
+  mesh?: import('./assets.js').MeshFile
+  hasMesh?: boolean
   art?: Costume
   figure?: OfficeFigure
   custom?: boolean
@@ -77,7 +80,7 @@ function Scene({ grid, view, paused }: { grid: Plan; view: View; paused: boolean
   }, [grid, view.night, view.room])
   useLayoutEffect(() => {
     current.current = view
-    paint.current?.(view, elapsed.current)
+    paint.current?.(view, elapsed.current, paused)
   }, [view, grid])
   useEffect(() => {
     if (paused || !paint.current) return
@@ -87,7 +90,7 @@ function Scene({ grid, view, paused }: { grid: Plan; view: View; paused: boolean
       if (now - last >= 76) {
         elapsed.current += Math.min(0.18, (now - last) / 1000)
         last = now
-        paint.current?.(current.current, elapsed.current)
+        paint.current?.(current.current, elapsed.current, false)
       }
       frame = requestAnimationFrame(draw)
     }
@@ -127,6 +130,9 @@ export function OfficeView({
   const [locked, setLocked] = useState(false)
   const [fallback, setFallback] = useState(() => !window.WebGL2RenderingContext)
   const labels = useRef<HTMLDivElement>(null)
+  const [modelFailure, setModelFailure] = useState(false)
+  const [pan, setPan] = useState(false)
+  const [zone, setZone] = useState<Zone>('overview')
   const [close, setClose] = useState(false)
   const [night, setNight] = useState(false)
   const [paused, setPaused] = useState(
@@ -166,6 +172,8 @@ export function OfficeView({
     }
   }, [wants3d, Diorama])
   const three = wants3d && !!Diorama
+  const revisions = visible.map((m) => m.mesh?.revision ?? '').join('/')
+  useEffect(() => setModelFailure(false), [revisions, editing?.mesh])
   const sheets = useSheets(visible, editing)
   const grid = useMemo(() => plan(width, height, visible.length), [width, height, visible.length])
   const scale = Math.min(width / grid.w, height / grid.h)
@@ -177,6 +185,11 @@ export function OfficeView({
     actors: visible.map((m) => ({
       id: m.id,
       cast: look.cast,
+      mesh: three
+        ? editing?.seatId === m.id && editing.mesh !== undefined
+          ? (editing.mesh ?? undefined)
+          : m.mesh
+        : undefined,
       sheet: three ? undefined : sheets.get(m.id),
       figure: editing?.seatId === m.id && editing.figure !== undefined ? (editing.figure ?? undefined) : m.figure,
       lead: m.lead,
@@ -293,6 +306,7 @@ export function OfficeView({
         />
       )}
       {look.view === '3d' && fallback && <small role="status">{t('officeUnavailable')}</small>}
+      {modelFailure && <small role="status">{t('officeMeshError')}</small>}
       {artError && <small role="status">{t('officeLoading')}</small>}
       <div className="rt-bay-view" ref={viewport} data-3d={three || undefined} data-room={look.room}>
         <div
@@ -309,7 +323,10 @@ export function OfficeView({
               paused={paused}
               close={close}
               labels={labels}
+              zone={zone}
+              pan={pan}
               onError={() => setFallback(true)}
+              modelError={() => setModelFailure(true)}
             />
           ) : (
             <Scene grid={grid} paused={paused} view={view} />
@@ -348,7 +365,29 @@ export function OfficeView({
               )
             })}
           </div>
-          {three && <span className="rt-bay-tip">{t('officeOrbitTip')}</span>}
+          {three && !close && (
+            <div className="rt-bay-nav">
+              <select
+                aria-label={t('officeZone')}
+                value={zone}
+                className="rt-bay-zone"
+                onChange={(e) => setZone(e.target.value as Zone)}
+              >
+                <option value="overview">{t('officeFloor')}</option>
+                <option value="desks">{t('officeDesks')}</option>
+                <option value="cafe">{t('officeCafe')}</option>
+                <option value="meeting">{t('officeMeeting')}</option>
+                <option value="terrace">{t('officeTerrace')}</option>
+                <option value="library">{t('officeLibrary')}</option>
+                <option value="garden">{t('officeGarden')}</option>
+                <option value="forum">{t('officeForum')}</option>
+              </select>
+              <button type="button" aria-pressed={pan} onClick={() => setPan(!pan)}>
+                {t('officePan')}
+              </button>
+            </div>
+          )}
+          {three && <span className="rt-bay-tip">{t(pan && !close ? 'officePanTip' : 'officeOrbitTip')}</span>}
         </div>
       </div>
       {member && !editing && (
