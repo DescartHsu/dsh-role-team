@@ -17,7 +17,7 @@ export function studio(
   paths: Map<string, Commute>,
   relay: Relay,
   redraw: () => void,
-  failed: () => void,
+  failed: (seatId: string) => void,
   close = false,
 ) {
   const large = view.actors.length > 6 && !close
@@ -137,7 +137,7 @@ export function studio(
           redraw()
         },
         () => {
-          if (!cancelled) failed()
+          if (!cancelled) failed(a.id)
         },
       )
     }

@@ -5,6 +5,7 @@ import type { Zone } from './rooms.js'
 import type { Ui } from '../../ui.js'
 import { capacity, plan, renderer, type Link, type Plan, type View } from './scene.js'
 import { styleSeed, type OfficeState } from './sprites.js'
+import type { AssetIssue, MeshFile } from './assets.js'
 
 export type Member = {
   id: string
@@ -13,14 +14,17 @@ export type Member = {
   lead: boolean
   detail?: string
   roleId?: string | null
-  mesh?: import('./assets.js').MeshFile
+  mesh?: MeshFile
+  meshIssue?: AssetIssue
   hasMesh?: boolean
   art?: Costume
+  artIssue?: AssetIssue
   figure?: OfficeFigure
   custom?: boolean
 }
 type Props = Customize & {
-  artError?: boolean
+  retryAssets(): void
+  retrying: boolean
   members: Member[]
   links: Link[]
   selected: string
@@ -125,13 +129,16 @@ export function OfficeView({
   t,
   settings,
   save,
-  artError,
+  retryAssets,
+  retrying,
 }: Props) {
   const [draft, setDraft] = useState<Draft>()
   const [locked, setLocked] = useState(false)
   const [fallback, setFallback] = useState(() => !window.WebGL2RenderingContext)
   const labels = useRef<HTMLDivElement>(null)
-  const [modelFailure, setModelFailure] = useState(false)
+  const [modelFailures, setModelFailures] = useState<string[]>([])
+  const [retryScene, setRetryScene] = useState(0)
+  const [retrySheets, setRetrySheets] = useState(0)
   const [pan, setPan] = useState(false)
   const [zone, setZone] = useState<Zone>('overview')
   const [close, setClose] = useState(false)
@@ -173,9 +180,24 @@ export function OfficeView({
     }
   }, [wants3d, Diorama])
   const three = wants3d && !!Diorama
-  const revisions = visible.map((m) => m.mesh?.revision ?? '').join('/')
-  useEffect(() => setModelFailure(false), [revisions, editing?.mesh])
-  const sheets = useSheets(visible, editing)
+  const { sheets, failed: sheetFailures } = useSheets(visible, editing, retrySheets)
+  const warnings = new Map<string, Member[]>()
+  const warn = (message: string, m: Member) => warnings.set(message, [...(warnings.get(message) ?? []), m])
+  for (const m of visible) {
+    const preview = editing?.seatId === m.id ? editing : undefined
+    if (three) {
+      if (preview?.mesh === undefined && m.meshIssue) {
+        const issue = {
+          missing: 'officeMeshMissing',
+          read: 'officeMeshRead',
+          invalid: 'officeMeshDamaged',
+        } as const
+        warn(t(issue[m.meshIssue]), m)
+      } else if (modelFailures.includes(m.id)) warn(t('officeMeshError'), m)
+    }
+    if ((preview?.model === undefined && m.artIssue) || sheetFailures.includes(m.id))
+      warn(t('officeLoading'), m)
+  }
   const grid = useMemo(() => plan(width, height, visible.length), [width, height, visible.length])
   const scale = Math.min(width / grid.w, height / grid.h)
   const view: View = {
@@ -324,6 +346,7 @@ export function OfficeView({
         <Design
           t={t}
           member={member}
+          renderFailed={three && modelFailures.includes(member.id)}
           draft={editing}
           update={setDraft}
           save={save}
@@ -333,8 +356,39 @@ export function OfficeView({
         />
       )}
       {look.view === '3d' && fallback && <small role="status">{t('officeUnavailable')}</small>}
-      {modelFailure && <small role="status">{t('officeMeshError')}</small>}
-      {artError && <small role="status">{t('officeLoading')}</small>}
+      {warnings.size > 0 && (
+        <div className="rt-bay-warning" role="status">
+          <div>
+            {[...warnings].map(([message, affected]) => (
+              <div key={message}>
+                {affected.map((m) => (
+                  <button
+                    type="button"
+                    disabled={!!editing}
+                    key={m.id}
+                    title={t('officeLocate')}
+                    onClick={() => onSelect(m.id)}
+                  >
+                    {m.name}
+                  </button>
+                ))}
+                {message}
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            disabled={retrying || locked}
+            onClick={() => {
+              if (three && modelFailures.length) setRetryScene((n) => n + 1)
+              if (sheetFailures.length) setRetrySheets((n) => n + 1)
+              retryAssets()
+            }}
+          >
+            {t(retrying ? 'loading' : 'retry')}
+          </button>
+        </div>
+      )}
       <div className="rt-bay-view" ref={viewport} data-3d={three || undefined} data-room={look.room}>
         <div
           className="rt-bay-room"
@@ -346,6 +400,7 @@ export function OfficeView({
         >
           {three ? (
             <Diorama
+              key={retryScene}
               view={view}
               width={width}
               height={height}
@@ -355,7 +410,7 @@ export function OfficeView({
               zone={zone}
               pan={pan}
               onError={() => setFallback(true)}
-              modelError={() => setModelFailure(true)}
+              onModelFailures={setModelFailures}
             />
           ) : (
             <Scene grid={grid} paused={paused} view={view} />
@@ -423,7 +478,7 @@ export function OfficeView({
       </div>
       {member && !editing && (
         <footer>
-          {three && member.art ? (
+          {three && member.art && sheets.has(member.id) ? (
             <span className="rt-avatar rt-studio-portrait">
               <canvas
                 ref={(canvas) => {

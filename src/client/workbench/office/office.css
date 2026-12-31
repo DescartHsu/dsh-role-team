@@ -14,6 +14,17 @@
   background: #1b293c; color: #e8eef8; font-variant-numeric: tabular-nums;
 }
 .rt-bay header { border-bottom: 1px solid #ffffff1a; }
+.rt-bay-warning {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 14px;
+  color: #ffe6bf; background: #3c332d; border-bottom: 1px solid #ffc06245; font-size: 12px;
+}
+.rt-bay-warning > div { overflow: auto; max-height: 6em; overflow-wrap: anywhere; }
+.rt-bay .rt-bay-warning button {
+  display: inline; color: #ffcd82; text-decoration: underline; padding: 2px 4px; margin-right: 4px; white-space: normal;
+}
+.rt-bay .rt-bay-warning > button {
+  flex: none; background: #ffc0621c; border: 1px solid #ffc06255; text-decoration: none; padding: 3px 10px;
+}
 .rt-bay footer { border-top: 1px solid #ffffff1a; min-height: 66px; }
 .rt-bay header .rt-bay-count { border-right: 1px solid #ffffff29; padding-right: 16px; gap: 6px; font-weight: 600; }
 .rt-bay header .rt-bay-count svg { color: #8db5d4; }

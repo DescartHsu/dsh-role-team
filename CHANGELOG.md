@@ -4,6 +4,11 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.6] - 2027-01-01
+
+- Transfer GLB models in smaller requests, show upload progress and safely retry interrupted requests. Verify stored parts before replacing a saved character.
+- Identify affected members and distinguish model and portrait failures. Retry missing data without reloading healthy members or clearing office settings.
+
 ## [0.9.5] - 2027-01-01
 
 - Size 3D and pixel floors for the current team, with one desk per member and up to 20 people per floor. Find a member directly from the headcount.

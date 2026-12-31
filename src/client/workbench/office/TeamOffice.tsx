@@ -1,10 +1,42 @@
 import { useEffect, useState } from 'react'
-import { useUi, useLoad, type Team } from '../../ui.js'
-import { encodeModel, fetchMesh } from './assets.js'
+import { useUi, type Team } from '../../ui.js'
+import { stageMesh, readMesh, loadAssets, readAsset, type Asset, type AssetRef } from './assets.js'
 import { capacity } from './scene.js'
 import { RoleAvatar } from '../../roles/RoleAvatar.js'
 import { useTeamActivity, type TeamViewProps } from '../team-activity.js'
 import { OfficeView, type Member } from './OfficeView.js'
+
+function useOfficeAssets<R extends AssetRef, T>(
+  runId: string,
+  refs: R[],
+  retry: number,
+  read: (ref: R, signal: AbortSignal) => Promise<T>,
+) {
+  const key = JSON.stringify([runId, refs, retry])
+  const [loaded, setLoaded] = useState<{ runId: string; key: string; items: Map<string, Asset<T>> }>()
+  const previous = loaded?.runId === runId ? loaded.items : undefined
+  useEffect(() => {
+    const controller = new AbortController()
+    void loadAssets(refs, read, previous, controller.signal).then((items) => {
+      if (!controller.signal.aborted) setLoaded({ runId, key, items })
+    })
+    return () => controller.abort()
+  }, [key])
+  return {
+    pending: refs.length > 0 && loaded?.key !== key,
+    remember({ seatId, revision }: R, data: T) {
+      setLoaded((current) => {
+        const items = new Map(current?.runId === runId ? current.items : undefined)
+        items.set(seatId, { revision, data })
+        return { runId, key: current?.key ?? '', items }
+      })
+    },
+    get(id: string) {
+      const asset = previous?.get(id)
+      if (asset && refs.some((ref) => ref.seatId === id && ref.revision === asset.revision)) return asset
+    },
+  }
+}
 
 export function TeamOffice({
   team,
@@ -36,36 +68,24 @@ export function TeamOffice({
   )
   const ids = new Set(seats.slice(floor * capacity, (floor + 1) * capacity).map((s) => s.seatId))
   const custom = office?.models.filter((m) => ids.has(m.seatId)) ?? []
-  const art = useLoad(
-    JSON.stringify([runId, custom]),
-    async () =>
-      new Map(
-        await Promise.all(
-          custom.map(async (m) => [m.seatId, await call('getOfficeModel', { runId, ...m })] as const),
-        ),
-      ),
+  const [retry, setRetry] = useState(0)
+  const art = useOfficeAssets(runId, custom, retry, (m, signal) =>
+    readAsset(() => call('getOfficeModel', { runId, ...m }), signal),
   )
   const models = office?.meshes?.filter((m) => ids.has(m.seatId)) ?? []
-  const meshes = useLoad(JSON.stringify([runId, models]), async () => {
-    const results = await Promise.all(
-      models.map(async (m) => {
-        const { seatId, revision } = m
-        const asset = await fetchMesh(m, (part) =>
-          call('readOfficePart', { runId, seatId, revision, part }),
-        ).catch(() => undefined)
-        return [seatId, asset] as const
-      }),
-    )
-    return new Map(results)
-  })
+  const meshes = useOfficeAssets(runId, models, retry, (m, signal) => readMesh(call, runId, m, signal))
   const { members: roster, delegations, running } = useTeamActivity({ team, seats, tasks, busy, jobs })
   const members: Member[] = roster.map((member) => {
     const { id } = member
+    const mesh = meshes.get(id)
+    const image = art.get(id)
     return {
       ...member,
-      mesh: meshes.data?.get(id),
+      mesh: mesh?.data,
+      meshIssue: mesh?.issue,
       hasMesh: models.some((m) => m.seatId === id),
-      art: art.data?.get(id) ?? undefined,
+      art: image?.data,
+      artIssue: image?.issue,
       figure: office?.figures?.find((f) => f.seatId === id)?.figure,
       custom: custom.some((m) => m.seatId === id),
     }
@@ -81,18 +101,18 @@ export function TeamOffice({
       selected={target}
       links={links}
       settings={office}
-      artError={!!art.error || !!meshes.error || (!!meshes.data && [...meshes.data.values()].some((v) => !v))}
+      retryAssets={() => setRetry((n) => n + 1)}
+      retrying={art.pending || meshes.pending}
       save={
         running && current
-          ? async (draft) => {
-              let ticket: string | undefined
-              if (draft.mesh) {
-                for (const [part, data] of encodeModel(draft.mesh.bytes).entries()) {
-                  ticket = await call('stageOfficeModel', { runId, seatId: draft.seatId, ticket, part, data })
-                }
-              }
+          ? async (draft, progress) => {
+              const ticket = draft.mesh
+                ? await stageMesh(call, { runId, seatId: draft.seatId }, draft.mesh, progress)
+                : null
               const value = await call('saveOffice', {
-                ...(draft.mesh !== undefined && { meshChange: { seatId: draft.seatId, ticket: ticket ?? null } }),
+                ...(draft.mesh !== undefined && {
+                  meshChange: { seatId: draft.seatId, ticket },
+                }),
                 runId,
                 ...draft.look,
                 ...(draft.figure !== undefined && {
@@ -101,7 +121,29 @@ export function TeamOffice({
                 ...(draft.model !== undefined && {
                   change: { seatId: draft.seatId, model: draft.model },
                 }),
+              }).catch(async (error) => {
+                // The host might have committed the model before the connection
+                // dropped. Verify the saved bytes instead of replaying a write.
+                if (!draft.mesh || draft.figure !== undefined || draft.model !== undefined) throw error
+                const saved = (await call('getTeam', { runId })).office
+                const ref = saved?.meshes?.find((m) => m.seatId === draft.seatId)
+                if (
+                  !saved ||
+                  !ref ||
+                  models.some((m) => m.revision === ref.revision) ||
+                  saved.view !== draft.look.view ||
+                  saved.room !== draft.look.room ||
+                  saved.cast !== draft.look.cast
+                )
+                  throw error
+                const { bytes } = await readMesh(call, runId, ref)
+                const expected = draft.mesh.bytes
+                if (bytes.length !== expected.length || !bytes.every((byte, i) => byte === expected[i]))
+                  throw error
+                return saved
               })
+              const ref = value.meshes?.find((m) => m.seatId === draft.seatId)
+              if (draft.mesh && ref) meshes.remember(ref, { ...draft.mesh, revision: ref.revision })
               setConfirmed({ source, value })
               refresh()
             }

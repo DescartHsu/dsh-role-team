@@ -6,7 +6,7 @@ import type { Member } from './OfficeView.js'
 
 import { preset } from './preset.js'
 import { styleSeed } from './sprites.js'
-import { fromFile, type MeshFile } from './assets.js'
+import { fromFile, ModelUploadError, type MeshFile } from './assets.js'
 export type Draft = {
   mesh?: MeshFile | null
   figure?: OfficeFigure | null
@@ -14,10 +14,14 @@ export type Draft = {
   seatId: string
   model?: Costume | null
 }
-export type Customize = { settings?: OfficeLook; save?: (draft: Draft) => Promise<void> }
+export type Customize = {
+  settings?: OfficeLook
+  save?: (draft: Draft, progress: (percent: number) => void) => Promise<void>
+}
 
-export function useSheets(members: Member[], draft?: Draft) {
+export function useSheets(members: Member[], draft: Draft | undefined, retry: number) {
   const [loaded, setLoaded] = useState(new Map<string, Sheet>())
+  const [failed, setFailed] = useState<string[]>([])
   const required = members
     .map((m) => ({
       id: m.id,
@@ -27,6 +31,7 @@ export function useSheets(members: Member[], draft?: Draft) {
   const identity = JSON.stringify(required.map((m) => [m.id, m.art?.frames, m.art?.image]))
   useEffect(() => {
     let active = true
+    setFailed([])
     const pending = new Map<string, Sheet>()
     for (const { id, art } of required) {
       if (!art) continue
@@ -36,19 +41,23 @@ export function useSheets(members: Member[], draft?: Draft) {
         pending.set(id, { source: img, frames: art.frames })
         setLoaded(new Map(pending))
       }
+      img.onerror = () => {
+        if (active) setFailed((ids) => [...ids, id])
+      }
       img.src = art.image
     }
     setLoaded(new Map())
     return () => {
       active = false
     }
-  }, [identity])
-  return loaded
+  }, [identity, retry])
+  return { sheets: loaded, failed }
 }
 
 export function Design({
   t,
   member,
+  renderFailed,
   draft,
   save,
   update,
@@ -58,6 +67,7 @@ export function Design({
 }: {
   t: Ui['t']
   member: Member
+  renderFailed: boolean
   draft: Draft
   save: NonNullable<Customize['save']>
   update(d: Draft): void
@@ -71,14 +81,16 @@ export function Design({
   const imported = draft.mesh === undefined ? member.hasMesh || member.mesh : !!draft.mesh
   const [frames, setFrames] = useState(member.art?.frames ?? 1)
   const [error, setError] = useState('')
+  const [progress, setProgress] = useState<number>()
   const process = async (work: () => Promise<void>, failure: string) => {
     setLocked(true)
     setError('')
     try {
       await work()
-    } catch {
-      setError(failure)
+    } catch (e) {
+      setError(e instanceof ModelUploadError ? t('officeMeshTransferFailed') : failure)
     } finally {
+      setProgress(undefined)
       setLocked(false)
     }
   }
@@ -154,7 +166,9 @@ export function Design({
               {t('officeMeshRemove')}
             </button>
           )}
-          {file ? (
+          {renderFailed ? (
+            <small>{t('officeMeshError')}</small>
+          ) : file ? (
             <small>
               {t('officeMeshLoaded')} · {file.clips.includes('idle') ? 'Idle' : t('officeMeshStill')} ·{' '}
               {file.clips.includes('walk') ? 'Walk' : t('officeMeshStep')} ·{' '}
@@ -168,7 +182,15 @@ export function Design({
           ) : (
             <small>{t('officeMeshHint')}</small>
           )}
-          {locked && <small role="status">{t('officeMeshBusy')}</small>}
+          {locked && (
+            <small role="status">
+              {progress === undefined
+                ? t('officeMeshBusy')
+                : progress === 100
+                  ? t('officeMeshSaving')
+                  : t('officeMeshTransfer') + ' ' + progress + '%'}
+            </small>
+          )}
         </div>
       )}
       {look.view === '3d' && !imported && (
@@ -295,10 +317,13 @@ export function Design({
             className="rt-bay-open"
             disabled={locked}
             onClick={() =>
-              void process(async () => {
-                await save(draft)
-                close()
-              }, t('officeFailure'))
+              void process(
+                async () => {
+                  await save(draft, setProgress)
+                  close()
+                },
+                t(draft.mesh ? 'officeMeshSaveFailed' : 'officeFailure'),
+              )
             }
           >
             {t('save')}

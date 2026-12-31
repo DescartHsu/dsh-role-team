@@ -3,6 +3,10 @@
 export const maxModelBytes = 8 * 1024 * 1024
 export const partLength = 256 * 1024
 export const maxParts = Math.ceil((Math.ceil(maxModelBytes / 3) * 4) / partLength)
+// Keep the on-disk layout and backup format independent of the RPC payload.
+// Leave room for the request envelope on connections with small frames.
+export const transferLength = 56 * 1024
+export const maxTransfers = Math.ceil((Math.ceil(maxModelBytes / 3) * 4) / transferLength)
 export const greetings = ['highFive', 'wave', 'handshake', 'nod'] as const
 export type Greeting = (typeof greetings)[number]
 export type MotionClip = 'idle' | 'walk' | 'sit' | Greeting

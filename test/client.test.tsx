@@ -2285,6 +2285,42 @@ it('finds hidden team members in the topology and preserves unread state until o
   }finally{focused.mockRestore()}
 })
 
+it('names the affected office image, ignores hidden GLBs and retries only the failed seat', async () => {
+  installTestStorage()
+  const run = { runId: 'a', title: 'Studio', status: 'active', leaderSeatId: 'lead', rootSessionId: 'lead-session' }
+  const seats = [seat('lead', null), seat('writer', 'lead')]
+  const office = {
+    room: 'harbor', view: 'pixel', cast: 'mix',
+    models: seats.map(({ seatId }) => ({ seatId, revision: 'img-' + seatId })),
+    meshes: [{ seatId: 'lead', revision: 'glb-lead', parts: 1 }],
+  }
+  const reads: string[] = []
+  let restored = false
+  const h = harness(vi.fn(async (method: string, input: { seatId: string }) => {
+    if (method === 'listTeams') return [run]
+    if (method === 'getTeam') return { run, seats, office }
+    if (method === 'readOfficePart') return 'invalid'
+    if (method === 'getOfficeModel') {
+      reads.push(input.seatId)
+      if (input.seatId === 'writer' && !restored) return null
+      return { revision: 'img-' + input.seatId, image: 'data:image/png;base64,AAAA', frames: 1 }
+    }
+    return []
+  }))
+  h.mount(<Workbench roles={[]} />)
+  fireEvent.click(await screen.findByText(en.ui.office))
+  const warning = (await screen.findByText(en.ui.officeLoading)).closest('[role="status"]') as HTMLElement
+  expect(warning.textContent).not.toContain('GLB')
+  expect(warning.textContent).not.toContain('lead')
+  fireEvent.click(within(warning).getByRole('button', { name: 'writer' }))
+  expect(document.querySelector('.rt-bay-seat[aria-pressed=true]')?.textContent).toContain('writer')
+  restored = true
+  fireEvent.click(within(warning).getByRole('button', { name: en.ui.retry }))
+  await waitFor(() => expect(screen.queryByText(en.ui.officeLoading)).toBeNull())
+  expect(reads.filter(id => id === 'lead')).toHaveLength(1)
+  expect(reads.filter(id => id === 'writer')).toHaveLength(4)
+})
+
 it('opens the team office, follows live approvals and opens a seat on the next floor', async () => {
   installTestStorage()
   const run = { runId: 'a', title: 'Studio', status: 'active', leaderSeatId: 'lead', rootSessionId: 'lead-session' }

@@ -19,7 +19,7 @@ export function Diorama({
   zone,
   pan,
   onError,
-  modelError,
+  onModelFailures,
 }: {
   view: View
   width: number
@@ -30,7 +30,7 @@ export function Diorama({
   pan: boolean
   labels: React.RefObject<HTMLDivElement>
   onError(): void
-  modelError(): void
+  onModelFailures(ids: string[]): void
 }) {
   const clock = useRef(0)
   const relay = useRef(new Relay())
@@ -72,6 +72,8 @@ export function Diorama({
     gl.shadowMap.needsUpdate = true
     const scene = new T.Scene()
     const camera = new T.PerspectiveCamera(26, 1, 0.1, 500)
+    const failures: string[] = []
+    onModelFailures([])
     const floor = studio(
       scene,
       current.current.view,
@@ -82,7 +84,10 @@ export function Diorama({
         gl.shadowMap.needsUpdate = true
         repaint.current?.()
       },
-      modelError,
+      (id) => {
+        failures.push(id)
+        onModelFailures([...failures])
+      },
       close,
     )
     const lens = close ? portraitLens(scene, floor.room, floor.stations) : undefined

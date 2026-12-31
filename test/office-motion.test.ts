@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Commute, atWork, deskPitch, rowPitch, type Pose } from '../src/client/workbench/office/commute.js'
-import { encodeModel, fetchMesh } from '../src/client/workbench/office/assets.js'
+import { encodeModel, fetchMesh, loadAssets, readAsset } from '../src/client/workbench/office/assets.js'
 import { inspectModel, clipKind, maxModelBytes } from '../src/shared/office-model.js'
 
 import { Relay, stops, choreography } from '../src/client/workbench/office/relay.js'
@@ -222,6 +222,95 @@ describe('Office movement', () => {
   })
 })
 describe('Office GLB', () => {
+  it('recovers a transient read failure and null reply without rereading the first part', async () => {
+    const model = sampleGlb()
+    const chunks = encodeModel(model)
+    const reads: number[] = []
+    const loaded = await fetchMesh({ revision: 'saved', parts: chunks.length }, async (part) => {
+      reads.push(part)
+      if (reads.length === 2) throw Error('offline')
+      if (reads.length === 3) return null
+      return chunks[part]
+    })
+    expect(reads).toEqual([0, 1, 1, 1])
+    expect(Buffer.compare(loaded.bytes, model)).toBe(0)
+  })
+
+  it('separates inaccessible, missing and invalid data and caps retries', async () => {
+    let calls = 0
+    await expect(
+      readAsset(async () => {
+        calls++
+        throw Error('unavailable')
+      }),
+    ).rejects.toMatchObject({ issue: 'read' })
+    expect(calls).toBe(3)
+    const ref = { revision: 'saved', parts: 1 }
+    await expect(fetchMesh(ref, async () => null)).rejects.toMatchObject({ issue: 'missing' })
+    await expect(fetchMesh(ref, async () => '!!!')).rejects.toMatchObject({ issue: 'invalid' })
+    await expect(fetchMesh(ref, async () => btoa('other'))).rejects.toMatchObject({ issue: 'invalid' })
+  })
+
+  it('bounds transfers, isolates one broken seat and only reads failed or replaced revisions again', async () => {
+    const refs = Array.from({ length: 14 }, (_, i) => ({ seatId: String(i), revision: 'rev-' + i }))
+    const { signal } = new AbortController()
+    let active = 0
+    let peak = 0
+    const first = await loadAssets(
+      refs,
+      async (ref) => {
+        peak = Math.max(++active, peak)
+        await Promise.resolve()
+        active--
+        if (ref.seatId === '9') throw Error('offline')
+        return ref.revision
+      },
+      undefined,
+      signal,
+    )
+    expect(peak).toBe(3)
+    expect(first.size).toBe(14)
+    expect(first.get('9')?.issue).toBe('read')
+    refs[5].revision = 'new'
+    const retried: string[] = []
+    const second = await loadAssets(
+      refs,
+      async (ref) => {
+        retried.push(ref.seatId)
+        return ref.revision
+      },
+      first,
+      signal,
+    )
+    expect(retried.sort()).toEqual(['5', '9'])
+    expect(second.get('5')?.data).toBe('new')
+    expect(second.get('9')?.data).toBe('rev-9')
+    expect(second.get('0')).toBe(first.get('0'))
+  })
+
+  it('does not fetch another part or start queued work after leaving a floor', async () => {
+    const controller = new AbortController()
+    const reads: number[] = []
+    const refs = Array.from({ length: 20 }, (_, i) => ({ seatId: String(i), revision: 'v', parts: 2 }))
+    const result = await loadAssets(
+      refs,
+      (ref, signal) =>
+        fetchMesh(
+          ref,
+          async (part) => {
+            reads.push(part)
+            controller.abort()
+            return 'AAAA'
+          },
+          signal,
+        ),
+      undefined,
+      controller.signal,
+    )
+    expect(reads).toEqual([0])
+    expect(result.size).toBe(0)
+  })
+
   it('round trips a binary file in bounded parts and selects named animation clips', async () => {
     const model = sampleGlb()
     const chunks = encodeModel(model)
@@ -239,7 +328,6 @@ describe('Office GLB', () => {
       'nod',
       'highFive',
     ])
-    await expect(fetchMesh({ revision: 'missing', parts: 2 }, async () => null)).rejects.toThrow()
   })
   it('rejects external resources, compressed geometry, cycles, malformed and oversized files', () => {
     for (const input of [

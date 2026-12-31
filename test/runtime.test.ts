@@ -875,6 +875,54 @@ it('upgrades a 0.9.0 portrait to a separate 3D look without losing the original 
   expect(await service.getOfficeModel({runId,...old.models[0]})).toMatchObject(model)
 })
 
+it('keeps saved GLB data intact across lost upload replies, small reads and a failed replacement', async () => {
+  const { sampleGlb } = await import('./fixtures/office-model.js')
+  const { stageMesh, readMesh, encodeModel } = await import('../src/client/workbench/office/assets.js')
+  const { transferLength } = await import('../src/shared/office-model.js')
+  const { run } = await newTeam('Remote Studio')
+  const desk = { runId: run.runId, seatId: run.leaderSeatId }
+  const look = { runId: run.runId, view: '3d', room: 'harbor', cast: 'people' } as const
+  const mesh = { revision: 'preview-1', bytes: sampleGlb(), clips: [] }
+  const missed = new Set([0, 2])
+  const sent: number[] = []
+  const progress: number[] = []
+  const upload = vi.fn(async (_: string, input: Parameters<typeof service.stageOfficeModel>[0]) => {
+    sent.push(input.part)
+    const ticket = await service.stageOfficeModel(input)
+    if (missed.delete(input.part)) throw Error('Lost receipt')
+    return ticket
+  })
+  type Call = import('../src/client/ui.js').Ui['call']
+  const stage = () => stageMesh(upload as unknown as Call, desk, mesh, percent => progress.push(percent))
+  const ticket = await stage()
+  expect(sent.slice(0, 5)).toEqual([0, 0, 1, 2, 2])
+  expect(progress.at(-1)).toBe(100)
+  expect(upload.mock.calls.every(([, input]) => input.data.length <= transferLength)).toBe(true)
+  const duplicate = upload.mock.calls[2][1]
+  await expect(service.stageOfficeModel({ ...duplicate, data: 'AAAA' })).rejects.toThrow()
+  await expect(service.stageOfficeModel({ ...duplicate, seatId: 'other' })).rejects.toThrow()
+  const office = await service.saveOffice({ ...look, meshChange: { seatId: desk.seatId, ticket } })
+  const ref = office.meshes![0]
+  expect(ref.parts).toBe(encodeModel(mesh.bytes).length)
+  const download = vi.fn(async (_: string, input: Parameters<typeof service.readOfficePart>[0]) => {
+    if (input.slice === undefined) throw Error('Response too large')
+    return service.readOfficePart(input)
+  })
+  const result = await readMesh(download as unknown as Call, run.runId, ref)
+  expect(Buffer.compare(result.bytes, mesh.bytes)).toBe(0)
+  expect(download.mock.calls.filter(([, input]) => input.slice === undefined)).toHaveLength(1)
+
+  const next = await stage()
+  const put = vi.spyOn(service.index.officeParts, 'put').mockResolvedValueOnce(undefined)
+  try {
+    await expect(service.saveOffice({ ...look, meshChange: { seatId: desk.seatId, ticket: next } })).rejects.toThrow()
+  } finally {
+    put.mockRestore()
+  }
+  expect((await service.getTeam({ runId: run.runId })).office?.meshes).toEqual([ref])
+  expect(service.index.officeParts.list()).toHaveLength(ref.parts)
+})
+
 it('persists GLB chunks only on save and scopes reading, replacing and removal to one desk', async () => {
   const { sampleGlb } = await import('./fixtures/office-model.js')
   const { encodeModel } = await import('../src/client/workbench/office/assets.js')

@@ -25,6 +25,7 @@ import { runtimeMethods, type Input } from '../shared/runtime.js'
 import { emptyRoleLayout, roleLayout, type RoleLayout } from '../shared/role-layout.js'
 import { defaultRoleDir, RoleStore } from './role-store/index.js'
 import { OfficeUploads,dropModel } from './office-model.js'
+import { transferLength } from '../shared/office-model.js'
 import { repository, teamDomain } from './storage/index.js'
 import {
   modelPreset,
@@ -556,11 +557,14 @@ export default class RoleTeamService extends TypertRemoteService implements Role
   }
 
   @Remote async readOfficePart(request:Input<'readOfficePart'>){
-    const {runId,seatId,revision,part}=runtimeMethods.readOfficePart[0].parse(request)
+    const {runId,seatId,revision,part,slice}=runtimeMethods.readOfficePart[0].parse(request)
     await this.readyRuntime()
     const ref=this.index.offices.get(runId)?.meshes?.find(m=>m.seatId===seatId&&m.revision===revision)
     if(!ref||part>=ref.parts)return null
-    return this.index.officeParts.get(revision+'-'+part)?.content??null
+    const data = this.index.officeParts.get(revision + '-' + part)?.content
+    if (data === undefined) return null
+    // A short slice (including an empty one) ends a part. Null means unavailable.
+    return slice === undefined ? data : data.slice(slice * transferLength, (slice + 1) * transferLength)
   }
 
   @Remote async saveOffice(request: Input<'saveOffice'>) {

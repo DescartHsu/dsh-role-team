@@ -17,7 +17,7 @@
   <p>
     <a href="https://www.npmjs.com/package/@descart/dsh-role-team"><img src="https://img.shields.io/npm/v/@descart/dsh-role-team?style=flat-square&amp;color=4b6fff" alt="npm version" /></a>
     <img src="https://img.shields.io/badge/DSH-0.4.x-4D6BFE?style=flat-square" alt="DeepSeek Harness compatibility" />
-    <img src="https://img.shields.io/badge/tests-1%2C419%20passing-10b981?style=flat-square" alt="1,419 passing unit tests" />
+    <img src="https://img.shields.io/badge/tests-1%2C425%20passing-10b981?style=flat-square" alt="1,425 passing unit tests" />
     <a href="https://github.com/DescartHsu/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/DescartHsu/dsh-role-team?style=flat-square" alt="GitHub stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangjiaxinGZS/dsh-role-team?style=flat-square" alt="MIT License" /></a>
     <!-- Uncomment after awesome-dsh-plugin PR is merged:
@@ -40,7 +40,7 @@ This fork tracks [upstream 0.7.1 and its follow-up fix](https://github.com/Zhang
 ![dsh-role-team multi-column federated workbench with live org tree and team panels](docs/assets/en/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.9.5
+dsh plugin --profile desktop add @descart/dsh-role-team@0.9.6
 ```
 
 ### Backup and restore
@@ -73,6 +73,8 @@ Use the area selector to visit the desks, coffee bar and sofas, meeting rooms, b
 Custom GLB models can include **Wave**, **Nod**, **Handshake** and **HighFive** clips. Both participants need a matching animation for contact gestures. Models without compatible clips can acknowledge a greeting with a small bow.
 
 For a custom character, select a member in 3D, choose **Customize office**, import a single uncompressed GLB 2.0 file up to 8 MiB with embedded PNG/JPEG textures, preview it and save. Use a forward-facing (+Z), upright (+Y) model with in-place **Idle**, **Walk** and **Sit** (or **Typing**) clips. Missing clips fall back to a still pose, bouncing travel or standing work. Imported models use their own clips. Restoring the built-in character preserves the previous style and portrait. Models stay in the plugin's team storage.
+
+When uploading over a remote connection, follow the progress in **Customize office**. If the transfer stops, keep the preview open and select **Save** again after reconnecting. When loading fails, select a name in the warning to locate the desk and choose **Retry**. If GLB data is still incomplete, choose **Customize office** and **Replace GLB**, select the original file and save. You can keep your current character until the replacement succeeds.
 
 New teams start in 3D. Existing teams keep their saved view. Select a desk and choose **Close-up** to follow a member. In **Customize office**, choose a 3D character, hairstyle, accessories, and colors for the selected desk. Choose **Use team style** to clear the individual override. You can preview and save a pixel or 3D view, harbor, forest or space setting and character set for this team. Drag to rotate the 3D camera, scroll or pinch to zoom and double-click to reset. Devices without WebGL 2 fall back to the pixel view. Lighting and pause are temporary viewing controls.
 
@@ -253,7 +255,7 @@ Each of the 7 mechanisms below was engineered from real failure modes surfaced d
 
 ## Benchmarks & Honest Scope
 
-All numbers below come from isolated-host runs with deterministic external graders and independent re-judging (`0` cherry-picking), backed by **1,419** passing automated tests with **3** skipped (53 test files). Raw ledgers, failure breakdowns, and reproduction scripts live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+All numbers below come from isolated-host runs with deterministic external graders and independent re-judging (`0` cherry-picking), backed by **1,425** passing automated tests with **3** skipped (53 test files). Raw ledgers, failure breakdowns, and reproduction scripts live in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
 ### A. Multi-Layer Topology Scaling
 
@@ -315,7 +317,7 @@ There is no universal topology (forcing 3 layers onto 12 independent tasks slowe
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.5.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.6.tgz
 ```
 
 Set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. The plugin applies the folder on your next question, including chats in legacy automatic sandboxes. Start a new chat if a legacy conversation already has a different custom directory. The model receives a partial file listing and relevant text excerpts. PDF and Office documents require available document tools. Clear the field to give each new session its own folder.
@@ -333,7 +335,7 @@ Use model assignment in the team workbench to route members to different models 
 Verified with DSH `0.4.0-rc.1`, `0.4.0-rc.2` and `0.4.1-alpha.1`. The host accepts later 0.4.x builds within the range. Recheck API compatibility on new releases. Update the active profile on the host and restart DSH. Keep the role library in place. To test another DSH release, pass its CLI entry point as the optional second argument below. The check needs pnpm and uses a temporary profile, synthetic roles and a loopback MQTT broker with no model calls.
 
 ```sh
-npm run check:host -- ./descart-dsh-role-team-0.9.5.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
+npm run check:host -- ./descart-dsh-role-team-0.9.6.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
 ```
 
 ### Coaching activity (0.7.0-dsh04.8)
