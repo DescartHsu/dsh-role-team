@@ -9,6 +9,7 @@ import { exchangeSettings, exchangeStatus, exchangeResult, exchangeQuestion } fr
 import { activityItem, activitySummary } from './activity.js'
 import { studyFocus, studySettings } from './study.js'
 import { background, jobId, taskId, knowledgePage } from './background.js'
+import { bookHash, shelfPage } from './reading.js'
 import { roleLayout } from './role-layout.js'
 import {
   fileId, memoryMeta, memoryWriteFields, roleMeta, roleAvatar, officeFigure, modelPart,
@@ -252,7 +253,10 @@ export const runtimeMethods = {
     runningTask: taskId.optional(), hasWorkspace: z.boolean(), busy: z.boolean(),
   })],
   configureBackground: [z.strictObject({ roleId: fileId, settings: background }), z.boolean()],
-  runBackground: [z.strictObject({ roleId: fileId, task: z.union([z.literal('index'), jobId]) }), z.boolean()],
+  runBackground: [z.strictObject({ roleId: fileId, task: z.union([z.literal('index'), z.literal('reading'), jobId]),
+    book: bookHash.optional(), review: z.boolean().optional() }), z.boolean()],
+  roleBooks: [z.strictObject({roleId:fileId, book:bookHash.optional(), offset:z.int().nonnegative().optional(),
+    notesOffset:z.int().nonnegative().optional()}), shelfPage],
   stopBackground: [z.strictObject({ roleId: fileId }), z.boolean()],
   roleKnowledge: [z.strictObject({ roleId: fileId, query: z.string().max(240), offset: z.int().min(0).max(1000000).optional() }), knowledgePage],
   clearRoleKnowledge: [z.strictObject({ roleId: fileId }), z.boolean()],

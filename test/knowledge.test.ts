@@ -38,6 +38,20 @@ it('extracts a real text PDF with page labels in an isolated parser', async () =
   expect(parts).toEqual([{ location: 'p. 1', body: 'Sample rating 30 kg' }])
 })
 
+it('accepts a large local PDF and retains the physical page citation', async () => {
+  const bytes = pdf()
+  const offset = bytes.indexOf('xref\n')
+  const gap = Buffer.alloc(25 * 1024 * 1024, 32)
+  const trailer = bytes
+    .subarray(offset)
+    .toString()
+    .replace('startxref\n' + offset, 'startxref\n' + (offset + gap.length))
+  const file = Uint8Array.from(Buffer.concat([bytes.subarray(0, offset), gap, Buffer.from(trailer)]))
+  const parts: unknown[] = []
+  await extractDocument(file, true, new AbortController().signal, (section) => parts.push(section))
+  expect(parts).toEqual([{ location: 'p. 1', body: 'Sample rating 30 kg' }])
+}, 15000)
+
 it('extracts an XLSX workbook with worksheet and row provenance', async () => {
   const ns = 'http://schemas.openxmlformats.org/'
   const spreadsheet = ns + 'spreadsheetml/2006/main'

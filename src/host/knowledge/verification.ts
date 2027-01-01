@@ -3,7 +3,7 @@ import { getDomain, parse } from 'tldts'
 import { lookup } from 'node:dns/promises'
 import { get } from 'node:https'
 import ipaddr from 'ipaddr.js'
-import { extractDocument, maxBytes } from './documents.js'
+import { extractDocument } from './documents.js'
 import { words } from './storage.js'
 
 export type Source = { url: string; excerpt: string; evidence?: 'page' | 'pdf'; page?: number }
@@ -41,7 +41,7 @@ async function publicPdf(url: URL, signal: AbortSignal) {
       const parts: Buffer[] = []
       response.on('data', (chunk: Buffer) => {
         length += chunk.length
-        if (length > maxBytes) response.destroy(new Error('PDF too large'))
+        if (length > 24 * 1024 * 1024) response.destroy(new Error('PDF too large'))
         else parts.push(chunk)
       })
       response.on('end', () => resolve(Buffer.concat(parts)))

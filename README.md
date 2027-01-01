@@ -321,7 +321,7 @@ There is no universal topology (forcing 3 layers onto 12 independent tasks slowe
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.8.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.10.0.tgz
 ```
 
 Set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. The plugin applies the folder on your next question, including chats in legacy automatic sandboxes. Start a new chat if a legacy conversation already has a different custom directory. The model receives a partial file listing and relevant text excerpts. PDF and Office documents require available document tools. Clear the field to give each new session its own folder.
@@ -339,7 +339,7 @@ Use model assignment in the team workbench to route members to different models 
 Verified with DSH `0.4.0-rc.1`, `0.4.0-rc.2` and `0.4.1-alpha.1`. The host accepts later 0.4.x builds within the range. Recheck API compatibility on new releases. Update the active profile on the host and restart DSH. Keep the role library in place. To test another DSH release, pass its CLI entry point as the optional second argument below. The check needs pnpm and uses a temporary profile, synthetic roles and a loopback MQTT broker with no model calls.
 
 ```sh
-npm run check:host -- ./descart-dsh-role-team-0.9.8.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
+npm run check:host -- ./descart-dsh-role-team-0.10.0.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
 ```
 
 ### Coaching activity (0.7.0-dsh04.8)
@@ -373,12 +373,21 @@ Enable **Allow role exchange** under **Defaults** for both roles. No team is req
 Open **Role settings → Tasks & knowledge**. Web study and local indexing have separate switches. Indexing, trusted domains and reports are opt-in. Existing study preferences are retained.
 
 1. Save a dedicated workspace in Defaults. Enable workspace indexing, save, then scan now or wait for the next check. Polling defaults to five minutes. New and modified documents are hashed and deduplicated. Removed files leave retrieval, and changing folders changes the local search scope.
-2. Supported formats include text-layer PDFs, XLSX and UTF-8 Markdown, TXT, RST, CSV and TSV. Each batch processes up to 16 changed files, each limited to 24 MiB and two million characters. Hidden items, common credential names, external links and build folders are skipped. Scanned images need OCR elsewhere. Check the activity log for unreadable files and rescan manually after fixing them.
+2. The local index accepts text PDFs, unencrypted EPUB, DOCX body text, XLSX and UTF-8 Markdown, TXT, RST, CSV and TSV. The old per-file byte and character cutoffs are removed. Text is decoded in ranges and PDFs are extracted by page. Each batch handles up to 16 changes. Binary parsers still need memory and enforce archive expansion safeguards. Increase the task timeout for slow documents. Hidden items, common credential names, external links and build folders are skipped. Scanned images need OCR elsewhere. Check the activity log for unreadable files and rescan after fixing them.
 3. Search the library by model or keyword. Results include passages, page or spreadsheet row, revision and check time. Conflicting numeric values with matching labels and units are flagged and withheld from automatic recall until resolved by updating the documents and scanning again. Always check variants and operating conditions.
 4. Create reports that repeat at intervals or daily at the DSH host’s local time. Run, pause or delete them individually. Each report can use up to three read-only lookups of recent or matching passages and four model calls. Reports have no shell, file-write or messaging tools. Verify cited evidence before use.
 5. Optionally list trusted manufacturer domains. Search results on these domains and their subdomains can supply HTTPS page content and public PDF evidence. PDF requests go directly to the origin, exposing the host’s network address. Without domains the reviewer works from snippets. Topic planning remains automatic.
 
 Identity and experience remain in the role document and memory cards. Knowledge and revisions use a SQLite database per role under `<library>.knowledge` alongside the role library. Recent activity and schedules remain in DSH storage. Protect the index like the source documents. Indexing runs locally. Chats and reports can send relevant excerpts to the configured model. Turning a source off retains data. Clearing study data removes that role’s index, activity, notes and preferences and pauses schedules. Original documents and prior chats remain.
+
+### Personal bookshelf and independent reading
+
+1. In **Role settings → Tasks & knowledge**, enable workspace indexing, save and scan. The role's shelf lists PDF, EPUB, DOCX, Markdown, TXT and RST books. Spreadsheets remain searchable reference material. The first scan rebuilds older indexes.
+2. Only enable **Read and review while idle** if the selected model may process the whole folder. It is off by default for each role. Reading starts after ten idle minutes by default and takes one section or review every fifteen minutes. Choose a book to read a section or practice manually. Disable reading to pause without losing progress.
+3. The reader follows EPUB spine order, PDF bookmarks, headings and text order. Long or untitled sections are split into lessons of at most 6,400 characters and 24 passages. Each model call gets one lesson, previous summaries and up to three relevant extracts from other books on this shelf. Notes with matching quotes and progress are saved together. Interruptions and errors retry with backoff. Identical copies in one workspace share progress. Revised content starts fresh and removing the last copy drops its notes on the next scan. Backups include the index and progress. Enable reading again after restore.
+4. The shelf counts completed books, studied sections, pending reviews and retained sections. Fill-in-the-blank checks use intervals of 1, 3, 7, 14 and 30 days. A miss resets the interval to one day. Two consecutive correct scheduled reviews mark a section retained. Early practice does not add credit. This estimates performance on sampled questions and does not train the underlying model.
+5. Ask a role to summarize a book by filename and cite the evidence. Citations use the filename, detected headings and physical PDF page numbers starting at one. Other formats use section, paragraph or line anchors. Review possible disagreements between editions and conditions before relying on any generated interpretation.
+6. **Check for updates online** is separately opt-in. Each pass can search for one recognized public standard or predefined subject. Search providers receive a constructed query. The selected model can see facts from the book and search evidence. Updates and sources stay separate from the book. Search and extra model calls may incur charges.
 
 ### Self-study for individual roles
 

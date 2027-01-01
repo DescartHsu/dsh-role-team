@@ -43,7 +43,7 @@ export type StudyEvent = z.infer<typeof studyEvent>
 export const studyRecord = studySettings.extend({
   ...clock.shape,
   background: background.optional(),
-  tasks: z.array(taskState).max(13).optional(),
+  tasks: z.array(taskState).max(14).optional(),
   history: z.array(studyEvent).max(32).optional(),
   topics: z.array(studyTopic).max(8),
   profile: z.string().optional(),

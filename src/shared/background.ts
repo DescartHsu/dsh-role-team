@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { readingSettings } from './reading.js'
 
 export const clock = z.strictObject({
   lastAttemptAt: z.int().optional(),
@@ -20,6 +21,7 @@ export const background = z.strictObject({
   studyMinutes: z.int().min(15).max(43200),
   timeoutSeconds: z.int().min(30).max(600),
   local: z.boolean(),
+  reading: readingSettings.optional(),
   scanMinutes: z.int().min(1).max(1440),
   // Exact internationalized domains may be entered as ASCII punycode. No URL, credentials, paths or ports.
   domains: z.array(z.string().trim().toLowerCase().max(253)
@@ -39,7 +41,7 @@ export function jobDue(job: Background['jobs'][number], clock?: Clock, now = Dat
 export const defaultBackground: Background = {
   idleMinutes: 10, studyMinutes: 360, timeoutSeconds: 120, local: false, scanMinutes: 5, domains: [], jobs: [],
 }
-export const taskId = z.union([z.literal('study'), z.literal('index'), jobId])
+export const taskId = z.union([z.literal('study'), z.literal('index'), z.literal('reading'), jobId])
 export const taskState = clock.extend({
   id: taskId, result: z.enum(['interrupted', 'error', 'success', 'partial', 'noWorkspace', 'missingModel']),
   summary: z.string().max(3000).optional(),

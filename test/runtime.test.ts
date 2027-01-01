@@ -1430,6 +1430,173 @@ it('runs two roles independently while a third chats and records a retry only fo
   expect(recovered.nextRetryAt).toBeUndefined()
 })
 
+it('reads one chapter at a time, survives restart, grounds notes, reviews and separates editions', async () => {
+  const { defaultBackground } = await import('../src/shared/background.js')
+  const role = await service.createRole({ name: 'Reader', defaultWorkspaceCwd: cwd })
+  if (!role.ok) throw new Error('role')
+  const ref = { roleId: role.status.roleId }
+  const settings = {
+    ...defaultBackground,
+    local: true,
+    idleMinutes: 0,
+    reading: { enabled: true, online: false, minutes: 10 },
+  }
+  const file = join(cwd, 'handbook.md')
+  const book = '# 第一章 额定值\nQX-47 speed: 5 m/s\n\n## 第二章 维护\nBearings run for 12 months'
+  await writeFile(file, book)
+  await writeFile(join(cwd, 'copy.txt'), book)
+  await writeFile(join(cwd, 'table.csv'), 'x,y\nQX-54,22')
+  const index = () => service.runBackground({ ...ref, task: 'index' })
+  const books = async () => runtimeMethods.roleBooks[1].parse(await service.roleBooks(ref))
+  const read = (review = false) => service.runBackground({ ...ref, task: 'reading', review })
+  const note = (quote: string, answer: string) =>
+    JSON.stringify({
+      summary: 'Section summary',
+      overview: 'Progress summary',
+      points: [{ fact: quote, quote }],
+      answer,
+    })
+  await service.configureBackground({ ...ref, settings: { ...defaultBackground, local: true } })
+  expect(await index()).toBe(true)
+  expect(await read()).toBe(false)
+  expect(await books()).toMatchObject({ total: 1, units: 2, studied: 0 })
+  await service.configureBackground({ ...ref, settings })
+  model.reply = note('invented quote', 'invented')
+  await read()
+  expect((await books()).studied).toBe(0)
+  model.reply = note('QX-47 speed: 5 m/s', '5 m/s')
+  model.pause = async () => {
+    service['runtime'].study.activity(ref.roleId)
+  }
+  await read()
+  expect((await books()).studied).toBe(0)
+  model.pause = undefined
+  await service.index.study.update(ref.roleId, (r) => ({
+    ...r,
+    tasks: r.tasks?.filter((t) => t.id !== 'reading'),
+  }))
+  expect(await service['runtime'].study.tick()).toBe(true)
+  const first = await books()
+  expect(first).toMatchObject({
+    studied: 1,
+    finished: 0,
+    notes: [
+      {
+        note: {
+          points: [{ location: expect.stringContaining('第一章') }],
+        },
+      },
+    ],
+  })
+  expect(first.books[0].location).toContain('第二章')
+  expect(JSON.stringify(model.requests.at(-1)?.messages)).not.toContain('12 months')
+  await ctx.fiber.dispose()
+  await boot()
+  model.reply = note('Bearings run for 12 months', '12 months')
+  await read()
+  expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain('Progress summary')
+  expect(await books()).toMatchObject({ studied: 2, finished: 1 })
+  model.reply = '{"answer":"5 m/s"}'
+  await read(true)
+  expect(JSON.stringify(model.requests.at(-1)?.messages)).not.toContain('5 m/s')
+  expect((await books()).notes.some((n) => n.reviews === 1)).toBe(true)
+  expect((await books()).mastered).toBe(0)
+  await rm(join(cwd, 'copy.txt'))
+  await index()
+  expect((await books()).studied).toBe(2)
+  model.reply = 'ok'
+  const session = await service.openTraining(ref)
+  await prompt(session.sessionId, 'QX-47')
+  const recall = JSON.stringify(
+    request(session.sessionId).messages.filter((m) => m.source?.kind === 'team-training-study'),
+  )
+  expect(recall).toContain('handbook.md')
+  expect(recall).toContain('第一章')
+  expect(recall).toContain('[Reading note]')
+  expect(recall).not.toContain('12 months')
+  await writeFile(join(cwd, 'other.txt'), 'Chapter 1 Ratings\nQX-47 speed: 9 m/s')
+  await index()
+  expect((await books()).conflicts.map((c) => c.value).sort()).toEqual(['5', '9'])
+  await writeFile(file, 'Chapter 1 Revision\nQX-47 speed: 11 m/s')
+  await index()
+  expect((await books()).studied).toBe(0)
+  await service.clearRoleKnowledge(ref)
+  expect((await books()).total).toBe(0)
+}, 30000)
+
+it('checks a dated standard only with reading web checks enabled and keeps the local quote', async () => {
+  await ctx.plugin(WebRuntime)
+  const sources = [
+    { url: 'https://vendor.test/guide', snippet: 'ISO 9001 has a revised edition' },
+    { url: 'https://docs.example.com/guide', snippet: 'New revision of ISO 9001 is available' },
+  ]
+  const search = vi.fn(async () => ({ sources, truncated: false }))
+  ctx.web.registerSearchProvider({ id: 'demo', available: () => true, search })
+  const role = await service.createRole({ name: 'Reader', defaultWorkspaceCwd: cwd })
+  if (!role.ok) throw new Error('role')
+  const ref = { roleId: role.status.roleId }
+  const { defaultBackground } = await import('../src/shared/background.js')
+  const set = (online: boolean) =>
+    service.configureBackground({
+      ...ref,
+      settings: { ...defaultBackground, local: true, reading: { enabled: true, minutes: 15, online } },
+    })
+  await set(false)
+  const quote = 'ISO 9001 prior edition'
+  await writeFile(join(cwd, 'work.txt'), 'Chapter 1\n' + quote + '\nChapter 2\n' + quote + ' sample records')
+  await service.runBackground({ ...ref, task: 'index' })
+  model.pause = async (req) => {
+    model.reply = req.system?.includes('Review one public')
+      ? JSON.stringify({
+          decision: 'correct',
+          fact: 'A new edition is available',
+          evidence: sources.map((s, index) => ({ index, quote: s.snippet })),
+        })
+      : JSON.stringify({
+          summary: 'Edition',
+          points: [{ quote, fact: quote }],
+          answer: '9001',
+          overview: 'ISO editions',
+        })
+  }
+  await service.runBackground({ ...ref, task: 'reading' })
+  expect(search).not.toHaveBeenCalled()
+  await set(true)
+  await service.runBackground({ ...ref, task: 'reading' })
+  expect(search).toHaveBeenCalledWith(
+    expect.objectContaining({ query: 'ISO 9001 latest edition' }),
+    expect.any(AbortSignal),
+  )
+  const result = await service.roleBooks(ref)
+  expect(result.notes[0].note).toMatchObject({
+    points: [{ quote }],
+    update: { state: 'changed', sources: [{ url: sources[0].url }, { url: sources[1].url }] },
+  })
+})
+
+it('indexes the tail beyond both previous workspace file limits', async () => {
+  const { defaultBackground } = await import('../src/shared/background.js')
+  const role = await service.createRole({ name: 'Long texts', defaultWorkspaceCwd: cwd })
+  if (!role.ok) throw new Error('role')
+  const ref = { roleId: role.status.roleId }
+  const content =
+    'a'.repeat(262143) +
+    '引言\n' +
+    'Example sentence. '.repeat(120000) +
+    '\n' +
+    ' '.repeat(24 * 1024 * 1024) +
+    '\n第十章 终点\nZX-33441 final marker'
+  await writeFile(join(cwd, 'book.txt'), content)
+  await service.configureBackground({ ...ref, settings: { ...defaultBackground, local: true } })
+  await service.runBackground({ ...ref, task: 'index' })
+  const result = await service.roleKnowledge({ ...ref, query: 'ZX-33441' })
+  expect(result).toMatchObject({
+    unreadable: 0,
+    results: [{ location: expect.stringContaining('第十章'), text: expect.stringContaining('final marker') }],
+  })
+  expect((await service.roleBooks(ref)).units).toBeGreaterThan(300)
+}, 30000)
+
 it('executes a bounded read-only job using the role index, cites the document and pauses independently', async () => {
   const { defaultBackground } = await import('../src/shared/background.js')
   const created = await service.createRole({ name: 'Desk', defaultWorkspaceCwd: cwd })

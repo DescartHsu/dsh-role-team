@@ -211,7 +211,7 @@ export async function apply(source: Source, b: Bundle, paths: Map<string, string
           await add(idx.study, id, {
             ...r.study,
             enabled: false,
-            background: bg && { ...bg, local: false, jobs: bg.jobs.map((j) => ({ ...j, enabled: false })) },
+            background: bg && { ...bg, local: false, reading: undefined, jobs: bg.jobs.map((j) => ({ ...j, enabled: false })) },
           })
         }
         if (r.chat) {

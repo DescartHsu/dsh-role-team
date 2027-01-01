@@ -3,6 +3,7 @@ import { mkdirSync, existsSync, lstatSync, chmodSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { digest } from '../role-store/markdown.js'
 import type { StudyNote, StudyRecord } from '../../shared/study.js'
+import type { ReadingNote } from '../../shared/reading.js'
 
 // Never derive a filesystem path from a role name, workspace name or document title.
 function location(root: string, id: string) {
@@ -39,6 +40,13 @@ export function knowledge<T>(root: string, id: string, work: (db: DatabaseSync) 
         BEGIN DELETE FROM terms WHERE rowid = old.id; END;
       CREATE TABLE IF NOT EXISTS specs (scope TEXT, hash TEXT, label TEXT, value TEXT, passage INTEGER);
       CREATE INDEX IF NOT EXISTS by_label ON specs(scope,label);
+      CREATE TABLE IF NOT EXISTS lessons (
+        scope TEXT, hash TEXT, seq INTEGER, chapter TEXT, first INTEGER, last INTEGER,
+        note TEXT, studied INTEGER, due INTEGER, reviews INTEGER DEFAULT 0, streak INTEGER DEFAULT 0,
+        reviewed INTEGER, PRIMARY KEY(scope,hash,seq));
+      CREATE INDEX IF NOT EXISTS book_locations ON lessons(scope,hash,first);
+      CREATE INDEX IF NOT EXISTS reviews_due ON lessons(scope,due);
+      CREATE INDEX IF NOT EXISTS doc_specs ON specs(scope,hash);
       CREATE TABLE IF NOT EXISTS journal (
         id INTEGER PRIMARY KEY, scope TEXT, at INTEGER, kind TEXT, text TEXT);
       CREATE TABLE IF NOT EXISTS flags (name TEXT PRIMARY KEY);
@@ -61,6 +69,19 @@ export function words(text: string) {
 }
 export function journal(db: DatabaseSync, scope: string, kind: string, text: string, at = Date.now()) {
   db.prepare('INSERT INTO journal(scope,at,kind,text) VALUES(?,?,?,?)').run(scope, at, kind, text)
+}
+
+// A note is an additional way to find its original passage, never an independent source.
+// Deleting the passage also removes the extra search terms.
+export function indexPoints(db: DatabaseSync, scope: string, hash: string, seq: number, note: ReadingNote) {
+  const lookup = db.prepare(`SELECT p.id FROM lessons l JOIN passages p
+    ON p.scope=l.scope AND p.hash=l.hash AND p.id BETWEEN l.first AND l.last
+    WHERE l.scope=? AND l.hash=? AND l.seq=? AND p.location=? AND instr(p.body,?)>0 ORDER BY p.id LIMIT 1`)
+  const append = db.prepare("UPDATE terms SET words=words||' '||? WHERE rowid=?")
+  for (const point of note.points) {
+    const row = lookup.get(scope, hash, seq, point.location, point.quote)
+    if (row) append.run(words(point.fact).join(' '), row.id)
+  }
 }
 
 export function passage(db: DatabaseSync, scope: string, hash: string, location: string, text: string, checked: number, note?: StudyNote) {

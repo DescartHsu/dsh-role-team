@@ -2,11 +2,14 @@ import { useState } from 'react'
 import type { RoleTeamRpc } from '../../shared/index.js'
 import { background, defaultBackground, type Clock, type Background } from '../../shared/background.js'
 import { Notice, useAction, useLoad, useUi } from '../ui.js'
+import { Bookshelf } from './Bookshelf.js'
+import { defaultReading } from '../../shared/reading.js'
 
 type Status = Awaited<ReturnType<RoleTeamRpc['studyStatus']>>
 const time = (at: number) => new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 const eventLabels = {
+  reading: 'bookAct',
   document: 'bgUpdates', removed: 'bgRemoved', unreadable: 'bgUnread', revision: 'study_revision',
   evidence: 'bgOrigin', disputed: 'studyDisputed', learned: 'study_learned', corrected: 'study_corrected',
   uncertain: 'study_uncertain', reviewed: 'study_reviewed', interrupted: 'study_interrupted',
@@ -77,11 +80,11 @@ export function BackgroundPanel({ roleId, data, refresh }: { roleId: string; dat
     setMessage(t('bgSaved'))
     refresh()
   })
-  const start = (task: string) => run.run(async () => {
+  const start = (task: string, book?: string, review?: boolean) => run.run(async () => {
     setMessage('')
     setPending(task)
     try {
-      if (!await call('runBackground', { roleId, task })) setMessage(t('studyWait'))
+      if (!await call('runBackground', { roleId, task, ...(book ? {book,review} : {}) })) setMessage(t('studyWait'))
     } finally {
       setPending('')
       refresh()
@@ -117,7 +120,8 @@ export function BackgroundPanel({ roleId, data, refresh }: { roleId: string; dat
     </div>
     <section className="rt-bg-block">
       <label className="rt-bg-toggle"><input type="checkbox" checked={config.local}
-        disabled={!data.hasWorkspace && !config.local} onChange={e => edit({ local: e.target.checked })} />{t('bgScan')}</label>
+        disabled={!data.hasWorkspace && !config.local} onChange={e => edit({ local: e.target.checked,
+          ...e.target.checked ? {} : {reading:undefined} })} />{t('bgScan')}</label>
       <small>{t(data.hasWorkspace ? 'bgHint' : 'bgNeed')}</small>
       {config.local && <>
         <small>{t('bgUnique')} · {stats?.unique ?? '–'}　{t('bgUnreadable')} · {stats?.unreadable ?? '–'}</small>
@@ -125,6 +129,13 @@ export function BackgroundPanel({ roleId, data, refresh }: { roleId: string; dat
         <button disabled={invalid} onClick={() => start('index')}>{t('bgScanNow')}</button>
       </>}
     </section>
+    {config.local && <Bookshelf roleId={roleId} settings={config.reading ?? defaultReading}
+      revision={JSON.stringify([data.runningTask,data.tasks,data.background?.local])}
+      edit={reading => edit({reading})} disabled={!!invalid}
+      run={(book,review) => start('reading',book,review)}>
+      {status('reading', config.reading?.minutes ?? defaultReading.minutes)}
+      {state('reading')?.result === 'error' && <small>{t('bookReadFail')}</small>}
+    </Bookshelf>}
     <details className="rt-bg-block">
       <summary>{t('bgSchedule')}</summary>
       <div className="rt-timing-grid">

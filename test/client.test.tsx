@@ -3797,6 +3797,88 @@ it('controls role exchange without a team, selects a peer, sets the limit, and d
   expect(call.mock.calls.some(([method]) => method === 'createTeam' || method === 'saveDocument')).toBe(false)
 })
 
+it('shows the personal shelf, exposes review evidence and requests the selected book', async () => {
+  const { defaultBackground } = await import('../src/shared/background.js')
+  const hash = 'c'.repeat(64)
+  const call = vi.fn(async (method: string) => {
+    if (method === 'readDocument')
+      return { text: serializeMarkdown({ id: 'author', name: 'Author' }, 'Original'), hash: 'a'.repeat(64) }
+    if (method === 'studyStatus')
+      return {
+        enabled: false,
+        topics: [],
+        notes: [],
+        hasWorkspace: true,
+        focus: [],
+        background: {
+          ...defaultBackground,
+          local: true,
+          reading: { enabled: true, minutes: 15, online: false },
+        },
+      }
+    if (method === 'roleBooks')
+      return {
+        total: 1,
+        units: 2,
+        studied: 1,
+        mastered: 0,
+        due: 0,
+        finished: 0,
+        selected: hash,
+        books: [
+          {
+            hash,
+            path: 'Manual.pdf',
+            location: 'Chapter 2 · p. 5',
+            overview: 'Initial overview',
+            units: 2,
+            studied: 1,
+            mastered: 0,
+          },
+        ],
+        notes: [
+          {
+            seq: 1,
+            reviews: 0,
+            due: Date.now(),
+            streak: 0,
+            note: {
+              summary: 'Sample rating',
+              points: [{ location: 'Chapter 1 · p. 3', fact: 'Rated load', quote: 'Tested at 25 kg' }],
+            },
+          },
+        ],
+        conflicts: [],
+      }
+    if (method === 'roleKnowledge')
+      return { documents: 1, unique: 1, facts: 0, conflicts: 0, unreadable: 0, results: [], events: [] }
+    return true
+  })
+  harness(call).mount(<Documents roleId="author" revision={1} changed={() => {}} />)
+  fireEvent.click(await screen.findByRole('tab', { name: en.ui.bgTab }))
+  expect(await screen.findByRole('progressbar', { name: en.ui.bookProgress })).toBeTruthy()
+  expect(screen.getByText('Manual.pdf · Chapter 1 · p. 3')).toBeTruthy()
+  expect(screen.getByRole<HTMLInputElement>('checkbox', { name: en.ui.bookOnline }).checked).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: en.ui.bookStart }))
+  await waitFor(() =>
+    expect(call).toHaveBeenCalledWith('runBackground', {
+      roleId: 'author',
+      task: 'reading',
+      book: hash,
+      review: false,
+    }),
+  )
+  fireEvent.click(screen.getByRole('checkbox', { name: en.ui.bookRead }))
+  fireEvent.click(screen.getByRole('button', { name: en.ui.save }))
+  await screen.findByText(en.ui.bgSaved)
+  expect(call).toHaveBeenCalledWith(
+    'configureBackground',
+    expect.objectContaining({
+      settings: expect.objectContaining({ reading: { enabled: false, minutes: 15, online: false } }),
+    }),
+  )
+})
+
 it('configures a local-only daily report from the role task tab and keeps web study disabled', async () => {
   const call = vi.fn(async (method: string) => {
     if (method === 'readDocument') return { text: serializeMarkdown({ id: 'author', name: 'Author' }, 'Original'), hash: 'a'.repeat(64) }

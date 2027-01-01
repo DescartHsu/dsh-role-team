@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Aedes } from 'aedes'
+import { strToU8, zipSync } from 'fflate'
 
 const [, , archive, cliPath = 'node_modules/@deepseek-ai/dsh/lib/bin.js'] = process.argv
 if (!archive?.endsWith('.tgz')) throw Error('Usage: npm run check:host -- package.tgz [path/to/dsh/lib/bin.js]')
@@ -48,6 +49,9 @@ try {
     name: 'role-smoke-test', version: '1.0.0', type: 'module', main: 'index.js',
   }))
   await copyFile(new URL('./dsh-host-probe.mjs', import.meta.url), join(fixture, 'index.js'))
+  await writeFile(join(root, 'sample.docx'), zipSync({
+    'word/document.xml': strToU8('<w:document xmlns:w="urn:doc"><w:body><w:p><w:r><w:t>Chapter 1 Reading</w:t></w:r></w:p><w:p><w:r><w:t>Chapter 2 Notes</w:t></w:r></w:p></w:body></w:document>'),
+  }))
   await writeFile(patch, '- insert:\n    - id: smoke-test\n      name: role-smoke-test\n')
   const host = start(['--profile', 'web', '--patch', patch, '--no-open', '--host', '127.0.0.1', '--port', '0'])
   for (let attempt = 0; ; attempt++) {
@@ -60,7 +64,7 @@ try {
     if (status) throw Error(status)
     await delay(200)
   }
-  console.log('PASS activation, roles, automation defaults, model presets, MQTT presence, message and receipt')
+  console.log('PASS activation, role bookshelf, DOCX extraction, automation defaults, model presets, MQTT presence, message and receipt')
 } catch (error) {
   // Do not print server URLs, which can contain temporary access tokens.
   console.error(output.replace(/https?:\/\/\S+/g, '[url]').replaceAll(root, '[temp]'))

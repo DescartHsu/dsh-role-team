@@ -961,8 +961,12 @@ export default class RoleTeamService extends TypertRemoteService implements Role
     return runtime.ordered('training/' + request.roleId, () => runtime.study.settings(request))
   }
   @Remote async runBackground(input: Input<'runBackground'>) {
-    const { roleId, task } = runtimeMethods.runBackground[0].parse(input)
-    return (await this.readyRuntime()).study.tick(roleId, task)
+    const { roleId, task, book, review } = runtimeMethods.runBackground[0].parse(input)
+    return (await this.readyRuntime()).study.tick(roleId, task, book, review)
+  }
+  @Remote async roleBooks(input: Input<'roleBooks'>) {
+    const request = runtimeMethods.roleBooks[0].parse(input)
+    return (await this.readyRuntime()).study.books(request)
   }
   @Remote async stopBackground(input: Input<'stopBackground'>) {
     const { roleId } = runtimeMethods.stopBackground[0].parse(input)

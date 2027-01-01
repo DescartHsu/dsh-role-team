@@ -1,7 +1,7 @@
 // Copied into the temporary profile by check-dsh-host.mjs. The real host
 // injects the installed service so an inactive plugin cannot pass this test.
 import assert from 'node:assert/strict'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -26,6 +26,7 @@ async function run(api) {
   for (const name of ['Sender', 'Receiver']) {
     const defaultWorkspaceCwd = join(root, name)
     mkdirSync(defaultWorkspaceCwd)
+    copyFileSync(join(root, 'sample.docx'), join(defaultWorkspaceCwd, 'sample.docx'))
     await api.createRole({ name, defaultWorkspaceCwd })
   }
   const roles = await api.listRoles()
@@ -33,6 +34,16 @@ async function run(api) {
   const [a, b] = roles.map(role => role.roleId)
   assert.equal((await api.studyStatus({ roleId: a })).enabled, false)
   assert.equal((await api.exchangeStatus({ roleId: b })).enabled, false)
+  const defaults = { idleMinutes: 10, studyMinutes: 360, timeoutSeconds: 120, local: true,
+    scanMinutes: 5, domains: [], jobs: [] }
+  await api.configureBackground({ roleId: a, settings: defaults })
+  assert.equal(await api.runBackground({ roleId: a, task: 'index' }), true)
+  const shelf = await api.roleBooks({ roleId: a })
+  assert.equal(shelf.total, 1, 'Installed parser must put one document on the shelf')
+  assert.equal(shelf.units, 2)
+  assert.equal(shelf.studied, 0)
+  assert.equal(await api.runBackground({ roleId: a, task: 'reading' }), false)
+  assert.equal((await api.roleBooks({ roleId: b })).total, 0)
   const preset = await api.saveModelPreset({
     name: 'Check routing',
     roleModels: { [a]: { provider: 'fixture', model: 'test' } },

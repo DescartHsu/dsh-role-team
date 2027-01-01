@@ -1,35 +1,50 @@
 import { Worker } from 'node:worker_threads'
 
-export type Section = { location: string; body: string }
-export const maxBytes = 24 * 1024 * 1024
-export function extractDocument(bytes: Uint8Array, pdf: boolean, signal: AbortSignal) {
+export type Section = { location: string; body: string; chapter?: string }
+export type Format = boolean | 'epub' | 'docx'
+
+export function extractDocument(
+  bytes: Uint8Array,
+  format: Format,
+  signal: AbortSignal,
+  emit?: (section: Section) => void,
+) {
   signal.throwIfAborted()
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(45000)])
   const file = import.meta.url.endsWith('.ts') ? './extract.ts' : './extract.js'
+  const data =
+    emit &&
+    bytes.buffer instanceof ArrayBuffer &&
+    !bytes.byteOffset &&
+    bytes.byteLength === bytes.buffer.byteLength
+      ? (bytes as Uint8Array<ArrayBuffer>)
+      : Uint8Array.from(bytes)
   const worker = new Worker(new URL(file, import.meta.url), {
-    workerData: { bytes: Uint8Array.from(bytes), pdf }, execArgv: [],
+    workerData: { bytes: data, format },
+    transferList: [data.buffer],
+    execArgv: [],
     resourceLimits: { maxOldGenerationSizeMb: 384 },
   })
-  const abort = () => { void worker.terminate() }
-  deadline.addEventListener('abort', abort, { once: true })
+  const abort = () => {
+    void worker.terminate()
+  }
+  signal.addEventListener('abort', abort, { once: true })
+  const sections: Section[] = []
   return new Promise<Section[]>((resolve, reject) => {
-    worker.once('message', resolve)
+    worker.on('message', (section: Section | null) => {
+      try {
+        signal.throwIfAborted()
+        if (!section) return resolve(sections)
+        if (emit) emit(section)
+        else sections.push(section)
+      } catch (err) {
+        reject(err)
+        abort()
+      }
+    })
     worker.once('error', reject)
     worker.once('exit', () => reject(new Error('Document extraction stopped')))
   }).finally(() => {
-    deadline.removeEventListener('abort', abort)
+    signal.removeEventListener('abort', abort)
     void worker.terminate()
   })
-}
-
-export function chunks(sections: Section[]) {
-  const result: Section[] = []
-  for (const { location, body } of sections) {
-    const text = body.trim()
-    for (let start = 0; start < text.length; start += 920) {
-      result.push({ location: location + (start ? ' +' + start : ''), body: text.slice(start, start + 1040) })
-      if (start + 1040 >= text.length) break
-    }
-  }
-  return result
 }
