@@ -36,7 +36,7 @@
 ![dsh-role-team 多栏联邦团队工作台：同屏并行推进多层组织、实时成员结构与四标签团队面板](docs/assets/zh/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.9.8
+dsh plugin --profile desktop add @descart/dsh-role-team@0.10.0
 ```
 
 ### 备份与恢复

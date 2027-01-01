@@ -40,7 +40,7 @@ This fork tracks [upstream 0.7.1 and its follow-up fix](https://github.com/Zhang
 ![dsh-role-team multi-column federated workbench with live org tree and team panels](docs/assets/en/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.9.8
+dsh plugin --profile desktop add @descart/dsh-role-team@0.10.0
 ```
 
 ### Backup and restore
