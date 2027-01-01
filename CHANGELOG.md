@@ -4,6 +4,17 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.7] - 2027-01-01
+
+### Added
+
+- Drag an idle member or their nameplate in the 3D or pixel office. Preview the landing spot, press Esc to cancel, or release to walk there. Paused animation places the member immediately.
+- Choose **Resume roaming** to let a member wander again. A new task releases the placement automatically. Positions are local to the current view and leave team assignments and unread messages intact.
+
+### Fixed
+
+- Kept 3D nameplates steady when the pointer passes over them so grabbing a nameplate no longer rotates the camera.
+
 ## [0.9.6] - 2027-01-01
 
 - Transfer GLB models in smaller requests, show upload progress and safely retry interrupted requests. Verify stored parts before replacing a saved character.

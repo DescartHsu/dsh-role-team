@@ -1,4 +1,5 @@
-import { Commute, pathFor } from './commute.js'
+import { Commute, pathFor, sideX } from './commute.js'
+import { Walkways } from './walkways.js'
 import { layout } from './layout.js'
 import { Pixels, paintRoom, ink, cream, mint, type Point } from './room.js'
 import { station, type Actor } from './sprites.js'
@@ -15,16 +16,33 @@ export type View = {
 export { capacity } from './layout.js'
 export function plan(width: number, height: number, count: number) {
   const portrait = width / Math.max(1, height) < 1.23
-  const floor = layout(count, portrait)
-  const { columns, rows } = floor
+  const { columns, rows, desks: stations } = layout(count, portrait)
   const h = 88 + 96 * rows
   const w =
     2 * Math.round(Math.max(170 * columns, Math.min(210 * columns, (width * h) / Math.max(1, height))) / 2)
-  const desks = floor.desks.map(({ column, row }) => ({
+  const desks = stations.map(({ column, row }) => ({
     x: Math.round(((column + 0.5) * w) / columns),
     y: 150 + row * 96,
   }))
-  return { w, h, desks }
+  // Standing sprite feet in the same walking units as the 3D movement logic.
+  const places = desks.map(({ x, y }) => ({ x: (x - 8) / 20 + 0.27, z: (y - 19) / 13 + 0.515 }))
+  const floor = new Walkways(
+    { left: 19 / 20, right: (w - 19) / 20, back: 82 / 13, front: (h - 7) / 13 },
+    desks.map(({ x, y }) => ({
+      left: (x - 56) / 20,
+      right: (x + 56) / 20,
+      back: (y - 52) / 13,
+      front: (y + 17) / 13,
+    })),
+  )
+  const drop = (x: number, y: number, id: string, actors: Actor[]) => {
+    const occupied = actors.flatMap((a, i) =>
+      a.id === id ? [] : [a.pin ?? { x: places[i].x + sideX, z: places[i].z }],
+    )
+    const position = floor.nearest({ x: (x * w) / 20, z: (y * h) / 13 }, occupied)
+    if (position) return { x: (position.x * 20) / w, y: (position.z * 13) / h, position }
+  }
+  return { w, h, desks, places, floor, drop }
 }
 export type Plan = ReturnType<typeof plan>
 
@@ -102,6 +120,7 @@ function frame(
   paths: Map<string, Commute>,
   dt: number,
   paused: boolean,
+  labels?: HTMLCollection,
 ) {
   p.ctx.drawImage(room, 0, 0)
   const { w, desks, h } = grid
@@ -119,13 +138,39 @@ function frame(
     if (view.room === 'harbor') p.box(x, 60 + i * 2, 5, 1, '#dcfbfcab')
   }
   const positions = new Map<string, Point>()
+  const moving: Array<() => void> = []
   desks.forEach((pos, i) => {
     const a = view.actors[i]
-    positions.set(a.id, pos)
-    p.at(pos.x, pos.y, () =>
-      station(p, a, time, a.id === view.selected, view.night, pathFor(paths, a).step(a.state, dt, paused)),
-    )
+    const desk = grid.places[i]
+    const pose = pathFor(paths, a).step(a.state, dt, paused, undefined, {
+      floor: grid.floor,
+      desk,
+      pin: a.pin,
+    })
+    const point = pose.standing === 1 ? { x: (desk.x + pose.x) * 20, y: (desk.z + pose.z) * 13 } : pos
+    positions.set(a.id, point)
+    p.at(pos.x, pos.y, () => {
+      const draw = station(p, a, time, a.id === view.selected, view.night, pose)
+      if (pose.guided) moving.push(() => p.at(pos.x, pos.y, draw))
+    })
+    const label = labels?.[i] as HTMLElement | undefined
+    if (label) {
+      label.style.left = (100 * Math.min(w - 34, Math.max(34, point.x))) / w + '%'
+      label.style.top = (100 * Math.min(h, point.y + 23)) / h + '%'
+      label.style.width = (100 * (pose.standing === 1 ? 83 : 139)) / w + '%'
+    }
   })
+  for (const actor of view.actors) {
+    const spot = actor.pin
+    const feet = positions.get(actor.id)!
+    if (!spot || Math.hypot(feet.x - spot.x * 20, feet.y - spot.z * 13) < 12) continue
+    p.at(spot.x * 20, spot.z * 13, () => {
+      p.ellipse(0, 0, 14, 5, ink)
+      p.ellipse(0, 0, 13, 4, mint)
+      p.ellipse(0, 0, 10, 2, '#19564c')
+    })
+  }
+  moving.forEach((draw) => draw())
   const u = (time / 24 + 0.32) % 2
   cat(p, 22 + (w - 44) * (u <= 1 ? u : 2 - u), h - 2, time, u > 1)
   for (const [i, link] of view.links.entries()) {
@@ -137,7 +182,13 @@ function frame(
 
 // Keep frames off the React update path. Pause when hidden and repaint on
 // state changes even with motion disabled. One room bitmap per mounted office.
-export function renderer(canvas: HTMLCanvasElement, grid: Plan, night: boolean, style: OfficeLook['room']) {
+export function renderer(
+  canvas: HTMLCanvasElement,
+  grid: Plan,
+  night: boolean,
+  style: OfficeLook['room'],
+  labels?: { readonly current: HTMLDivElement | null },
+) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   const room = document.createElement('canvas')
@@ -150,7 +201,7 @@ export function renderer(canvas: HTMLCanvasElement, grid: Plan, night: boolean, 
   let last = 0
   const paths = new Map<string, Commute>()
   return (view: View, t: number, paused: boolean) => {
-    frame(p, room, grid, view, t, paths, t - last, paused)
+    frame(p, room, grid, view, t, paths, t - last, paused, labels?.current?.children)
     last = t
   }
 }

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { Commute, atWork, deskPitch, rowPitch, type Pose } from '../src/client/workbench/office/commute.js'
+import {
+  Commute,
+  atWork,
+  deskPitch,
+  rowPitch,
+  sideX,
+  type Pose,
+} from '../src/client/workbench/office/commute.js'
 import { encodeModel, fetchMesh, loadAssets, readAsset } from '../src/client/workbench/office/assets.js'
 import { inspectModel, clipKind, maxModelBytes } from '../src/shared/office-model.js'
 
@@ -8,6 +15,93 @@ import type { Actor } from '../src/client/workbench/office/sprites.js'
 import { sampleGlb } from './fixtures/office-model.js'
 import { capacity, plan } from '../src/client/workbench/office/scene.js'
 import { layout, separateLabels } from '../src/client/workbench/office/layout.js'
+import { Walkways, studioWalkways } from '../src/client/workbench/office/walkways.js'
+
+describe('Office drag destinations', () => {
+  it.each([false, true])(
+    'routes between workstations and open areas without crossing desks (portrait %s)',
+    (portrait) => {
+      for (const n of [1, 3, 6, 14, 20]) {
+        const { desks, span, d } = layout(n, portrait)
+        const room = studioWalkways(desks, span, d, 7.1, 7.2)
+        const patio = { x: 0, z: d / 2 + 3 }
+        const coffee = { x: -span / 2 - 3.55, z: desks[0].z + 3.22 }
+        const gallery = { x: 0, z: -d / 2 - 0.54 }
+        for (const desk of desks) {
+          const start = { x: desk.x + sideX, z: desk.z - 0.88 }
+          expect(room.free(start)).toBe(true)
+          for (const target of [patio, coffee, gallery]) {
+            const route = room.route(start, target)
+            expect(route.at(-1)).toEqual(target)
+            expect(route.every((p, i) => room.free(p) && room.clear(route[i - 1] ?? start, p))).toBe(true)
+          }
+        }
+        expect(room.nearest({ x: 100, z: 100 })).toBeUndefined()
+        expect(room.free(room.nearest(desks[0])!)).toBe(true)
+        expect(room.nearest(coffee, [coffee])).not.toEqual(coffee)
+      }
+    },
+  )
+  it('walks around a colleague when possible and keeps a way home in crowded aisles', () => {
+    const start = { x: -4, z: 0 },
+      end = { x: 4, z: 0 }
+    const crowd = [start, { x: 0, z: 0 }]
+    const corridor = (w: number) => new Walkways({ left: -5, right: 5, back: -w, front: w }, [])
+    const detour = corridor(3).route(start, end, crowd)
+    expect(detour.at(-1)).toEqual(end)
+    expect(detour.some((p) => Math.abs(p.z) > 1)).toBe(true)
+    expect(corridor(1).route(start, end, crowd)).toEqual([end])
+  })
+  it('lets an idle character walk, stay, change destination and return to work', () => {
+    const { desks, span, d } = layout(14, false)
+    const floor = studioWalkways(desks, span, d, 7.1, 7.2)
+    const desk = desks[0]
+    const walk = new Commute(2)
+    const pin = { x: -6, z: d / 2 + 1 }
+    const step = () => walk.step('seatIdle', 0.05, false, undefined, { floor, desk, pin })
+    let p = step()
+    expect(p.walk).toBeGreaterThan(0)
+    for (let i = 0; i < 500; i++) {
+      const next = step()
+      expect(Math.hypot(next.x - p.x, next.z - p.z)).toBeLessThan(0.18)
+      p = next
+    }
+    expect(p.walk).toBe(0)
+    expect(p.x + desk.x).toBeCloseTo(pin.x)
+    expect(p.z + desk.z).toBeCloseTo(pin.z)
+    const other = { x: 4, z: -d / 2 }
+    const changed = walk.step('seatIdle', 0.1, false, undefined, { floor, desk, pin: other })
+    expect(changed.walk).toBeGreaterThan(0)
+    for (let i = 0; i < 400; i++)
+      p = walk.step('seatWorking', 0.05, false, undefined, { floor, desk, pin: other })
+    expect(p.settled).toBe(true)
+    expect(p.x).toBeCloseTo(-0.27)
+  })
+  it('moves immediately while paused, including in pixel view, and prevents greetings from taking over', () => {
+    const grid = plan(1024, 720, 3)
+    const actors: Actor[] = grid.desks.map((_, i) => ({
+      id: 'member' + i,
+      lead: !i,
+      skin: i,
+      state: 'seatIdle',
+      cast: 'people',
+    }))
+    const pin = grid.drop(0.7, 0.55, actors[0].id, actors)!.position
+    const walk = new Commute(0)
+    const desk = grid.places[0]
+    const pose = walk.step('seatIdle', 0, true, undefined, { desk, floor: grid.floor, pin })
+    expect(pose.x + desk.x).toBeCloseTo(pin.x)
+    expect(pose.z + desk.z).toBeCloseTo(pin.z)
+    const relay = new Relay()
+    const { desks, span, d } = layout(3, false)
+    relay.plan(actors, desks, stops(desks, span, d), new Map(), 5, false)
+    expect(relay.pair).toBeDefined()
+    actors[0].pin = pin
+    relay.plan(actors, desks, stops(desks, span, d), new Map(), 0.1, false)
+    expect(relay.pair).toBeUndefined()
+    expect(walk.step('seatIdle', 0, true, undefined, { desk, floor: grid.floor }).x).toBeCloseTo(sideX)
+  })
+})
 
 describe('Office floors', () => {
   it('separates neighbouring labels while preserving the member order and other rows', () => {

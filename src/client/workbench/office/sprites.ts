@@ -6,6 +6,7 @@ import { tile, type Sheet } from './atlas.js'
 export type OfficeState = SeatActivityState | 'archived' | 'resetting'
 export type Actor = {
   id: string
+  pin?: import('./relay.js').Location
   skin: number
   state: OfficeState
   lead: boolean
@@ -248,7 +249,7 @@ export function station(
         person(p, actor, t, pose)
       },
     )
-  if (pose.x < 1.89) drawPerson()
+  if (!pose.guided && pose.x < 1.89) drawPerson()
   b(-20, -14, 26, 1, '#b7bcc2')
   for (let k = 0; k < 7; k++) b(-19 + k * 4, -15, 2, 1, '#e5dcca')
   // Monitor on a swivel stand, with a changing progress display
@@ -281,8 +282,9 @@ export function station(
     }
   } else plant(p, -35, -19, true)
   if (!idle || t % 8 <= 6) mug(p, 37, -14, actor.skin % 2 ? '#77d5db' : '#f88364')
-  if (pose.x >= 1.89) drawPerson()
-  if (alert || actor.state === 'seatUnread' || actor.state === 'seatDelegated') {
+  if (!pose.guided && pose.x >= 1.89) drawPerson()
+  const drawNotice = () => {
+    if (!alert && actor.state !== 'seatUnread' && actor.state !== 'seatDelegated') return
     p.at(26, -56 + Math.round(Math.sin(t * 3) * 2), () => {
       p.round(-11, -9, 23, 16, ink, 3)
       p.round(-9, -7, 19, 12, alert ? '#ffb64b' : cream, 2)
@@ -300,5 +302,10 @@ export function station(
         }
       } else for (let i = 0; i < 3; i++) b(-5 + i * 5, -1 + Math.round(Math.sin(t * 4 - i)), 2, 2, ink)
     })
+  }
+  if (!pose.guided) drawNotice()
+  return () => {
+    drawPerson()
+    p.at((pose.x + 0.27) * 20 - 11, (pose.z + 0.515) * 13 - 12, drawNotice)
   }
 }

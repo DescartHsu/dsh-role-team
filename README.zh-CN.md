@@ -17,7 +17,7 @@
   <p>
     <a href="https://www.npmjs.com/package/@descart/dsh-role-team"><img src="https://img.shields.io/npm/v/@descart/dsh-role-team?style=flat-square&amp;color=4b6fff&amp;label=npm" alt="npm 版本" /></a>
     <img src="https://img.shields.io/badge/DSH-0.4.x-4D6BFE?style=flat-square" alt="DeepSeek Harness 兼容版本" />
-    <img src="https://img.shields.io/badge/tests-1%2C425%20passing-10b981?style=flat-square" alt="1,425 项自动化测试通过" />
+    <img src="https://img.shields.io/badge/tests-1%2C431%20passing-10b981?style=flat-square" alt="1,431 项自动化测试通过" />
     <a href="https://github.com/DescartHsu/dsh-role-team/stargazers"><img src="https://img.shields.io/github/stars/DescartHsu/dsh-role-team?style=flat-square" alt="GitHub Stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangjiaxinGZS/dsh-role-team?style=flat-square&amp;label=%E8%AE%B8%E5%8F%AF" alt="MIT 许可证" /></a>
     <!-- awesome-dsh-plugin PR 合并后取消注释：
@@ -36,7 +36,7 @@
 ![dsh-role-team 多栏联邦团队工作台：同屏并行推进多层组织、实时成员结构与四标签团队面板](docs/assets/zh/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.9.6
+dsh plugin --profile desktop add @descart/dsh-role-team@0.9.7
 ```
 
 ### 备份与恢复
@@ -71,6 +71,10 @@ dsh plugin --profile desktop add @descart/dsh-role-team@0.9.6
 替换模型时，在 3D 视图选中成员，点「布置办公室」中的「导入 3D 模型」，预览后保存。请用不超过 8 MiB 的未压缩 GLB 2.0 单文件，内嵌 PNG 或 JPEG 贴图。推荐 Y 轴向上、正面朝 +Z，包含原地 Idle、Walk 和 Sit（或 Typing）动作。缺少相应动作时会静止待机、轻跳移动或站立工作。导入模型使用自身动作。模型按团队和工位存放在插件本地数据中，恢复内置造型会保留之前的造型和头像。
 
 跨电脑上传时可查看进度。上传中断后，保留预览，连接恢复后再点「保存」。读取异常时，点提示中的成员名定位工位，再点「重试」。如果仍提示 GLB 数据不完整，请在「布置办公室」中点「更换 GLB」，选择原文件并保存。无需先恢复内置造型。
+
+**移动人物**　退出「人物近景」或「布置办公室」后，在 3D 或像素办公室里，用鼠标左键拖动空闲人物或名牌。绿色标记表示可以落脚，松开后人物会走过去，按 **Esc** 取消。暂停动画时人物会直接到达。在 3D 视图中拖动空白区域仍可控制镜头。
+
+人物到达后会原地等候，可以再次拖动，或点「恢复自由活动」。有新工作时，人物会自动回工位。有未读回复的成员也能移动，消息仍保留未读状态。位置只在当前办公室布局中生效，离开办公室、换楼层或切换 3D 和像素视图后重置。移动不会改变工位分配或触发任务。
 
 新团队默认使用 3D，已保存的团队沿用自己的视图。选中工位，点击「人物近景」可查看人物、切换成员。点击「布置办公室」可为这个工位选择动漫人物、发型、发色、肤色、瞳色、服装颜色和配饰。选择「跟随团队」可清除这个工位的独立造型。也可预览并保存此团队的像素或 3D 视图、海湾／森林／太空站场景，以及动漫人物／猫咪／机器人／混搭人物。3D 支持拖动旋转、滚轮或双指缩放和双击复位。设备缺少 WebGL 2 时自动使用像素视图。日夜和暂停按钮仅影响当前浏览。
 
@@ -266,7 +270,7 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 
 ## 双判实测与诚实适用边界
 
-全部数据均产自隔离真实 DeepSeek Harness 宿主、外部确定性评测器与独立复核（零挑样本）。本版本共运行 53 个测试文件，**1,425 项通过，3 项跳过**。完整原始账本、失败样本与复现脚本见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
+全部数据均产自隔离真实 DeepSeek Harness 宿主、外部确定性评测器与独立复核（零挑样本）。本版本共运行 53 个测试文件，**1,431 项通过，3 项跳过**。完整原始账本、失败样本与复现脚本见 [docs/BENCHMARKS.md](docs/BENCHMARKS.md)。
 
 <p align="center">
   <img src="docs/articles/assets/fig9-layers-contrast.png" alt="单人 vs 2 层 vs 3 层 vs 4 层在 Jinja 851 与 Cookiecutter 367 上的实测对比" width="88%" />
@@ -332,7 +336,7 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.6.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.7.tgz
 ```
 
 新建角色时或在「角色设定 → 默认配置」中设置「培养工作目录」，选择角色库以外的已有文件夹。插件从下一次提问开始使用该目录，支持从旧版自动沙箱切换。旧版中已指定其他目录的会话请点「新对话」。插件会向模型提供部分文件名及相关文本摘录，PDF 和 Office 文档需由模型调用可用工具查阅。清空设置后，每次新建对话会分配独立目录。
@@ -350,7 +354,7 @@ dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.6.tgz
 已验证 DSH `0.4.0-rc.1`、`0.4.0-rc.2` 和 `0.4.1-alpha.1`。允许后续 0.4.x 版本通过宿主版本检查，具体接口仍需复测。升级时请在实际运行 DSH 的机器上更新相同配置并重启，无需删除角色库。开发者可以用下面的命令对其他版本的 DSH 做一次独立安装和启动检查。第二个参数为待测 DSH 的 CLI 脚本路径，省略时使用开发依赖。测试需要 pnpm，使用临时角色和本机 MQTT 服务，不调用模型。
 
 ```sh
-npm run check:host -- ./descart-dsh-role-team-0.9.6.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
+npm run check:host -- ./descart-dsh-role-team-0.9.7.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
 ```
 
 ### 培养会话动态（0.7.0-dsh04.8）

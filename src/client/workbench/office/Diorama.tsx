@@ -8,6 +8,7 @@ import { wing, deck, type Zone } from './rooms.js'
 import { studio } from './studio.js'
 import { portraitLens } from './portraitLens.js'
 import type { View } from './scene.js'
+import type { Picker } from './placement.js'
 
 export function Diorama({
   view,
@@ -16,6 +17,7 @@ export function Diorama({
   paused,
   close,
   labels,
+  picker,
   zone,
   pan,
   onError,
@@ -29,6 +31,7 @@ export function Diorama({
   zone: Zone
   pan: boolean
   labels: React.RefObject<HTMLDivElement>
+  picker: React.MutableRefObject<Picker | undefined>
   onError(): void
   onModelFailures(ids: string[]): void
 }) {
@@ -287,6 +290,50 @@ export function Diorama({
         button.style.left = close ? '50%' : positions[i] + 'px'
       })
     }
+    const ray = new T.Raycaster()
+    const ground = new T.Plane(new T.Vector3(0, 1, 0), -0.05)
+    const projection: Picker = {
+      drop(x, y, id) {
+        ray.setFromCamera(new T.Vector2(x * 2 - 1, 1 - y * 2), camera)
+        const hit = ray.ray.intersectPlane(ground, new T.Vector3())
+        if (
+          !hit ||
+          Math.abs(hit.x) > floor.w / 2 ||
+          hit.z > floor.d / 2 + deck ||
+          hit.z < -floor.d / 2 - gallery
+        )
+          return
+        const occupied = current.current.view.actors.flatMap((a) => {
+          const p = floor.anchors.get(a.id)
+          return a.id === id ? [] : a.pin ? [a.pin] : p ? [{ x: p.x, z: p.z }] : []
+        })
+        const position = floor.walkways.nearest({ x: hit.x, z: hit.z }, occupied)
+        if (!position) return
+        const point = new T.Vector3(position.x, 0.05, position.z).project(camera)
+        if (Math.abs(point.x) > 1 || Math.abs(point.y) > 1) return
+        return { x: (1 + point.x) / 2, y: (1 - point.y) / 2, position }
+      },
+      // Project the body too. Overlapping labels can slide away from their actor.
+      hit(x, y) {
+        let result: string | undefined,
+          best = Infinity
+        for (const [id, anchor] of floor.anchors) {
+          const p = anchor
+            .clone()
+            .add(new T.Vector3(0, 0.48, 0))
+            .project(camera)
+          const dx = ((p.x + 1) / 2 - x) * pw * unit
+          const dy = ((1 - p.y) / 2 - y) * ph * unit
+          const score = (dx / 0.92) ** 2 + (dy / 1.58) ** 2
+          if (score <= 1 && score < best) {
+            best = score
+            result = id
+          }
+        }
+        return result
+      },
+    }
+    picker.current = projection
     const step = (now: number) => {
       if (!current.current.paused && now - last >= 48) {
         elapsed += Math.min(0.15, (now - last) / 1000)
@@ -357,6 +404,8 @@ export function Diorama({
     return () => {
       cancelAnimationFrame(frame)
       repaint.current = undefined
+      // The pixel view may already have installed its own picker during layout.
+      if (picker.current === projection) picker.current = undefined
       canvas.removeEventListener('pointerdown', start)
       canvas.removeEventListener('pointermove', move)
       canvas.removeEventListener('lostpointercapture', end)

@@ -2321,6 +2321,63 @@ it('names the affected office image, ignores hidden GLBs and retries only the fa
   expect(reads.filter(id => id === 'writer')).toHaveLength(4)
 })
 
+it('cancels an office drag, keeps unread status and releases the member on work', async () => {
+  installTestStorage()
+  const run = { runId: 'a', title: 'Studio', status: 'active', leaderSeatId: 'lead', rootSessionId: 'lead-session' }
+  const seats = [seat('lead', null), seat('worker', 'lead')]
+  const call = vi.fn(async (method: string) => {
+    if (method === 'listTeams') return [run]
+    if (method === 'getTeam') return { run, seats }
+    return []
+  })
+  const h = harness(call)
+  const id = 'worker-session' as SessionReference['sessionId']
+  const states = new Map<typeof id, import('@deepseek-ai/dsh-client-ui-session-status/client').SessionStatus>()
+  states.set(id, { running: false, completionUnread: true, completionFailed: false, pendingInteraction: undefined })
+  const listeners = new Set<() => void>()
+  h.ui.sessionStatus = { subscribe: fn => { listeners.add(fn); return () => { listeners.delete(fn) } }, getSnapshot: () => states }
+  h.mount(<Workbench roles={[]} />)
+  fireEvent.click(await screen.findByText(en.ui.office))
+  const room = document.querySelector<HTMLElement>('.rt-bay-room')!
+  vi.spyOn(room, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 600, 300))
+  const handle = room.querySelector<HTMLElement>('[data-seat-id=worker]')!
+  const marker = room.querySelector<HTMLElement>('.rt-bay-drop')!
+  handle.setPointerCapture = vi.fn()
+  const pointer = (type: string, clientX: number) => {
+    const event = new MouseEvent(type, { bubbles: true, clientX, clientY: 165, button: 0 })
+    Object.defineProperty(event, 'pointerId', { value: 1 })
+    fireEvent(handle, event)
+  }
+  const drag = () => {
+    pointer('pointerdown', 535)
+    pointer('pointermove', 533)
+    expect(marker.hidden).toBe(true)
+    pointer('pointermove', 300)
+    expect(marker.hidden).toBe(false)
+    expect(marker.dataset.valid).toBe('true')
+  }
+  drag()
+  fireEvent.keyDown(window, { key: 'Escape' })
+  pointer('pointerup', 300)
+  expect(handle.dataset.pinned).toBeUndefined()
+  drag()
+  pointer('pointerup', 300)
+  expect(handle.dataset.state).toBe('seatUnread')
+  expect(handle.dataset.pinned).toBe('true')
+  fireEvent.click(screen.getByText(en.ui.officeRelease))
+  expect(handle.dataset.pinned).toBeUndefined()
+  drag()
+  pointer('pointerup', 300)
+  act(() => {
+    states.set(id, { running: true, completionUnread: false, completionFailed: false, pendingInteraction: undefined })
+    listeners.forEach(fn => fn())
+  })
+  expect(handle.dataset.movable).toBeUndefined()
+  expect(handle.dataset.pinned).toBeUndefined()
+  expect(screen.queryByText(en.ui.officeRelease)).toBeNull()
+  expect(call.mock.calls.some(([method]) => method === 'saveOffice')).toBe(false)
+})
+
 it('opens the team office, follows live approvals and opens a seat on the next floor', async () => {
   installTestStorage()
   const run = { runId: 'a', title: 'Studio', status: 'active', leaderSeatId: 'lead', rootSessionId: 'lead-session' }

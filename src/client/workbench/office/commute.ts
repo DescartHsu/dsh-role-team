@@ -1,8 +1,13 @@
 import type { OfficeState } from './sprites.js'
 import type { Greeting } from '../../../shared/office-model.js'
+import type { Location } from './relay.js'
+import type { Walkways } from './walkways.js'
 
 export function atWork(state: OfficeState) {
   return state === 'seatWorking' || state === 'seatBackgroundJob'
+}
+export function canPlace(state: OfficeState) {
+  return state === 'seatIdle' || state === 'seatUnread'
 }
 
 export const deskPitch = 6.1,
@@ -31,6 +36,7 @@ export type Destination = {
   greeting?: Greeting
 }
 export class Commute {
+  private trip?: { target?: Location; waypoints: Location[] }
   private phase = 0
   private aisle = 0
   private cross = 0
@@ -43,11 +49,18 @@ export class Commute {
   private fresh = true
   private desk = false
   constructor(private seed: number) {}
-  step(state: OfficeState, seconds: number, paused = false, goal?: Destination) {
+  step(
+    state: OfficeState,
+    seconds: number,
+    paused = false,
+    goal?: Destination,
+    guide?: { floor: Walkways; desk: Location; pin?: Location; people?: ReadonlyMap<string, Location> },
+  ) {
     const dt = Math.min(Math.max(seconds, 0), 0.16)
     const work = atWork(state)
     const rest = this.seed % 3 === 0 ? 0.87 : this.seed % 3 === 1 ? 1.35 : 0.4
     if (this.fresh || (paused && this.desk !== work)) {
+      this.trip = undefined
       this.phase = work ? 0 : total
       this.aisle = work ? 0 : rest
       this.cross = 0
@@ -60,10 +73,42 @@ export class Commute {
     this.desk = work
     const oldX = Math.max(0, this.phase - 0.96) + this.cross,
       oldZ = this.aisle
-    const destination = state === 'seatIdle' ? goal : undefined
+    const pin = canPlace(state) ? guide?.pin : undefined
+    const guided = guide && (pin || this.trip) && (this.phase === total || paused)
+    const destination = state === 'seatIdle' && !guided ? goal : undefined
     const dzGoal = destination ? destination.z + 0.88 : 0
     const crossGoal = destination ? destination.x - sideX : 0
-    if (!paused) {
+    if (guided && guide) {
+      const { desk, floor } = guide
+      const home = { x: desk.x + sideX, z: desk.z - 0.88 }
+      const here = { x: home.x + this.cross, z: home.z + this.aisle }
+      if (!this.trip || this.trip.target !== pin) {
+        const start = floor.nearest(here) ?? home
+        const waypoints = paused ? [] : floor.route(start, pin ?? home, guide.people?.values())
+        if (start !== here) waypoints.unshift(start)
+        this.trip = { target: pin, waypoints }
+      }
+      this.phase = total
+      const route = this.trip.waypoints
+      if (paused) {
+        this.cross = pin ? pin.x - home.x : 0
+        this.aisle = pin ? pin.z - home.z : 0
+        this.heading = 0
+        this.blend = 0
+        route.length = 0
+      } else if (route.length) {
+        const dx = route[0].x - here.x,
+          dz = route[0].z - here.z
+        const step = Math.min(1, (dt * (work ? 4.65 : 3.5)) / Math.max(1e-8, Math.hypot(dx, dz)))
+        this.cross += dx * step
+        this.aisle += dz * step
+        if (step === 1) route.shift()
+      }
+      if (!pin && !route.length) {
+        this.cross = this.aisle = 0
+        this.trip = undefined
+      }
+    } else if (!paused) {
       if (this.cross !== 0 && (!destination || this.aisle !== dzGoal))
         this.cross = move(this.cross, 0, dt * (work ? 3.85 : 2.65))
       else if (work && this.aisle !== 0) this.aisle = move(this.aisle, 0, dt * 3.4)
@@ -101,13 +146,15 @@ export class Commute {
         ? Math.atan2(dx, dz)
         : this.phase < 0.96
           ? 0
-          : destination
-            ? destination.face
-            : state === 'seatIdle'
-              ? this.stop % 2
-                ? 0.26
-                : -0.43
-              : -0.21
+          : guided
+            ? 0
+            : destination
+              ? destination.face
+              : state === 'seatIdle'
+                ? this.stop % 2
+                  ? 0.26
+                  : -0.43
+                : -0.21
       this.heading = turn(this.heading, direction, dt * 7.6)
       this.stride += (distance * Math.PI) / 0.63
       this.blend = move(this.blend, walking ? 1 : 0, dt * 6.5)
@@ -120,6 +167,7 @@ export class Commute {
       this.cross === crossGoal &&
       moving < 0.01
     return {
+      guided: !!guided,
       arrived,
       side: arrived ? (destination?.side ?? 0) : 0,
       beat: arrived ? (destination?.beat ?? -1) : -1,

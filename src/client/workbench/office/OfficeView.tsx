@@ -6,6 +6,8 @@ import type { Ui } from '../../ui.js'
 import { capacity, plan, renderer, type Link, type Plan, type View } from './scene.js'
 import { styleSeed, type OfficeState } from './sprites.js'
 import type { AssetIssue, MeshFile } from './assets.js'
+import { usePlacement, type Picker } from './placement.js'
+import { canPlace } from './commute.js'
 
 export type Member = {
   id: string
@@ -70,22 +72,37 @@ export function Glyph({ name }: { name: keyof typeof shapes }) {
   )
 }
 
-function Scene({ grid, view, paused }: { grid: Plan; view: View; paused: boolean }) {
+function Scene({
+  grid,
+  view,
+  paused,
+  labels,
+  picker,
+}: {
+  grid: Plan
+  view: View
+  paused: boolean
+  labels: React.RefObject<HTMLDivElement>
+  picker: React.MutableRefObject<Picker | undefined>
+}) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const elapsed = useRef(0)
   const current = useRef(view)
   const paint = useRef<ReturnType<typeof renderer>>()
   useLayoutEffect(() => {
-    if (!canvas.current?.ownerDocument.defaultView?.CanvasRenderingContext2D) return
-    paint.current = renderer(canvas.current, grid, view.night, view.room)
+    const projection: Picker = { drop: (x, y, id) => grid.drop(x, y, id, current.current.actors) }
+    picker.current = projection
+    if (canvas.current?.ownerDocument.defaultView?.CanvasRenderingContext2D)
+      paint.current = renderer(canvas.current, grid, view.night, view.room, labels)
     return () => {
+      if (picker.current === projection) picker.current = undefined
       paint.current = undefined
     }
   }, [grid, view.night, view.room])
   useLayoutEffect(() => {
     current.current = view
     paint.current?.(view, elapsed.current, paused)
-  }, [view, grid])
+  }, [view, grid, paused])
   useEffect(() => {
     if (paused || !paint.current) return
     let last = performance.now()
@@ -200,6 +217,13 @@ export function OfficeView({
   }
   const grid = useMemo(() => plan(width, height, visible.length), [width, height, visible.length])
   const scale = Math.min(width / grid.w, height / grid.h)
+  const canMove = !editing && !(three && close)
+  const placement = usePlacement(
+    visible,
+    JSON.stringify([three ? width / height < 1.12 : grid.w, three, visible.map((m) => m.id)]),
+    canMove,
+    onSelect,
+  )
   const view: View = {
     room: look.room,
     night,
@@ -207,6 +231,7 @@ export function OfficeView({
     links,
     actors: visible.map((m) => ({
       id: m.id,
+      pin: placement.get(m.id),
       cast: look.cast,
       mesh: three
         ? editing?.seatId === m.id && editing.mesh !== undefined
@@ -392,6 +417,7 @@ export function OfficeView({
       <div className="rt-bay-view" ref={viewport} data-3d={three || undefined} data-room={look.room}>
         <div
           className="rt-bay-room"
+          {...placement.handlers}
           style={
             three
               ? { width, height }
@@ -407,13 +433,14 @@ export function OfficeView({
               paused={paused}
               close={close}
               labels={labels}
+              picker={placement.picker}
               zone={zone}
               pan={pan}
               onError={() => setFallback(true)}
               onModelFailures={setModelFailures}
             />
           ) : (
-            <Scene grid={grid} paused={paused} view={view} />
+            <Scene grid={grid} paused={paused} view={view} labels={labels} picker={placement.picker} />
           )}
           <div className="rt-bay-labels" ref={labels}>
             {visible.map((m, i) => {
@@ -424,10 +451,15 @@ export function OfficeView({
                   type="button"
                   className="rt-bay-seat"
                   key={m.id}
+                  data-seat-id={m.id}
+                  data-movable={(canMove && canPlace(m.state)) || undefined}
+                  data-pinned={!!placement.get(m.id) || undefined}
                   data-state={m.state}
                   aria-pressed={member.id === m.id}
                   aria-label={label}
-                  title={[label, m.detail].filter(Boolean).join(' · ')}
+                  title={[label, canMove && canPlace(m.state) && t('officeDrag'), m.detail]
+                    .filter(Boolean)
+                    .join(' · ')}
                   disabled={!!editing && m.id !== member.id}
                   onClick={() => onSelect(m.id)}
                   style={
@@ -448,6 +480,10 @@ export function OfficeView({
                 </button>
               )
             })}
+          </div>
+          <div ref={placement.marker} hidden className="rt-bay-drop" aria-hidden="true">
+            <span>{t('officeDrop')}</span>
+            <span>{t('officeNoDrop')}</span>
           </div>
           {three && !close && (
             <div className="rt-bay-nav">
@@ -471,8 +507,12 @@ export function OfficeView({
               </button>
             </div>
           )}
-          {three && (
-            <span className="rt-bay-tip">{t(pan && !close ? 'officePanTip' : 'officeOrbitTip')}</span>
+          {(three || canMove) && (
+            <span className="rt-bay-tip">
+              {canMove && t('officeDrag')}
+              {canMove && three && ' · '}
+              {three && t(pan && !close ? 'officePanTip' : 'officeOrbitTip')}
+            </span>
           )}
         </div>
       </div>
@@ -506,6 +546,11 @@ export function OfficeView({
               {member.detail || (member.lead ? t('leader') : t('officeMember'))}
             </small>
           </div>
+          {placement.get(member.id) && (
+            <button className="rt-bay-release" type="button" onClick={() => placement.reset(member.id)}>
+              {t('officeRelease')}
+            </button>
+          )}
           {three && close && members.length > 1 ? (
             <div className="rt-bay-pages">
               {icon('prev', t('officePrevMember'), () =>

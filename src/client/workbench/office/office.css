@@ -97,7 +97,9 @@
 .rt-bay .rt-bay-view[data-3d][data-room=orbit], .rt-bay[data-night] .rt-bay-view[data-3d] { background: radial-gradient(#435484,#16213f); }
 .rt-bay [data-3d] canvas { image-rendering:auto; touch-action:none; cursor:grab; }
 .rt-bay [data-3d] canvas:active { cursor:grabbing; }
-.rt-bay [data-3d] .rt-bay-seat { transform: translate(-50%,calc(-100% + 12px)); }
+.rt-bay [data-3d] .rt-bay-seat, .rt-bay [data-3d] .rt-bay-seat:not(:disabled):hover {
+  transform: translate(-50%,calc(-100% + 12px));
+}
 .rt-bay .rt-bay-seat:disabled { opacity:1; }
 .rt-bay .rt-bay-tip { position:absolute; right:12px; top:13px; padding:2px 7px; font-size:11px; border-radius:6px; color:#fff; background:#19233d77; pointer-events:none; }
 .rt-bay-design { background:#24344c; padding:8px 15px; max-height:40%; overflow:auto; }
@@ -148,3 +150,26 @@
 .rt-bay [data-3d] .rt-bay-seat[data-compact]:not(:is(:focus-visible,:hover,[aria-pressed=true])) span { padding:3px; }
 .rt-bay [data-3d] .rt-bay-seat[data-compact]:is(:focus-visible,:hover) span { max-width: 140px; flex: none; }
 .rt-bay [data-3d] .rt-bay-seat:is(:focus-visible,:hover) { z-index:1; }
+.rt-bay .rt-bay-seat[data-movable] { cursor: grab; touch-action: none; }
+.rt-bay .rt-bay-seat[data-movable]:active { cursor: grabbing; }
+.rt-bay .rt-bay-seat[data-pinned] span::after {
+  content: ''; width: 6px; height: 6px; flex: none; border: 1px solid #163243;
+  border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--bay-mint);
+}
+.rt-bay .rt-bay-release { color: var(--bay-mint); font-size: 12px; padding: 4px 8px; border: 1px solid #75edd04a; }
+.rt-bay-drop {
+  position: absolute; z-index: 5; pointer-events: none; transform: translate(-50%, -50%);
+  width: 38px; height: 19px; border-radius: 50%; border: 2px solid #fff; background: #0edbad80;
+  box-shadow: 0 0 0 2px #175b58, 0 0 0 7px #42ffcc55, 0 2px 14px #172f41a6;
+}
+.rt-bay-drop span {
+  position: absolute; bottom: 175%; left: 50%; transform: translateX(-50%); padding: 5px 10px;
+  background: #12384a; color: #d4fff2; border-radius: 8px; font-size: 12px; white-space: nowrap;
+}
+.rt-bay-drop[data-valid=false] { background: #ff514875; box-shadow: 0 0 0 2px #8b3434; }
+.rt-bay-drop[data-valid=false] span { background: #803730; color: white; }
+.rt-bay-drop[data-valid=false] span:first-child, .rt-bay-drop[data-valid=true] span:last-child { display: none; }
+@container bay (max-width: 640px) {
+  .rt-bay .rt-bay-tip { display: none; }
+  .rt-bay .rt-bay-release { padding: 4px; font-size: 11px; }
+}

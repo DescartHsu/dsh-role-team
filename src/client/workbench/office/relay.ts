@@ -48,7 +48,7 @@ export class Relay {
     dt: number,
     paused: boolean,
   ) {
-    const free = actors.flatMap((a, i) => (a.state === 'seatIdle' ? [i] : []))
+    const free = actors.flatMap((a, i) => (a.state === 'seatIdle' && !a.pin ? [i] : []))
     const index = (id: string) => actors.findIndex((a) => a.id === id)
     if (this.pair) {
       const { left, right } = this.pair

@@ -7,6 +7,7 @@ import { interior } from './interior.js'
 import { character, type Animator } from './character.js'
 import { type Commute, pathFor, type Pose } from './commute.js'
 import { layout } from './layout.js'
+import { studioWalkways } from './walkways.js'
 import { workshop, brass, ink, ivory, aqua, coral } from './workshop.js'
 import type { View } from './scene.js'
 
@@ -25,6 +26,7 @@ export function studio(
   const { group, box, ball, shade, plant, stroke, tube, ring } = k
   const { rows, desks, span, d } = layout(view.actors.length, portrait)
   const w = span + 2 * wing
+  const walkways = studioWalkways(desks, span, d, wing, deck)
   const { room, wood, frame, rim, trim } = interior(k, scene, view, w, d + gallery)
   room.position.z = -gallery / 2
   const annex = group(room, 0, 0, gallery / 2)
@@ -157,8 +159,16 @@ export function studio(
       0.02,
       ink,
     )
+    const beacon = ring(g, [0, 0.14, 0], 0.91, 0.072, '!' + aqua)
+    beacon.rotation.x = Math.PI / 2
     animate.push((actor, t, selected, focus, pose) => {
       const { x: px, z: pz, standing, settled } = pose
+      const target = actor.pin
+      beacon.visible = !!target && !focus && Math.hypot(target.x - x - px, target.z - z - pz) > 0.55
+      if (target && beacon.visible) {
+        beacon.position.set(target.x - x, 0.14, target.z - z)
+        beacon.scale.setScalar(1 + 0.11 * Math.sin(t * 5))
+      }
       const ground =
         standing *
         (0.049 + 0.071 * (1 - T.MathUtils.smoothstep(Math.max(Math.abs(px), Math.abs(pz)), 1.48, 1.89)))
@@ -210,6 +220,7 @@ export function studio(
     w,
     d,
     anchors,
+    walkways,
     poses,
     span,
     depth: d + deck + gallery,
@@ -239,7 +250,12 @@ export function studio(
         g.visible = true
         const actor = state.actors[i]
         if (!actor) return
-        const pose = pathFor(paths, actor).step(actor.state, dt, paused, goals[i])
+        const pose = pathFor(paths, actor).step(actor.state, dt, paused, goals[i], {
+          floor: walkways,
+          desk: desks[i],
+          pin: actor.pin,
+          people: anchors,
+        })
         poses.set(actor.id, pose)
         animate[i](actor, t + (actor.skin % 19) * 0.72, state.selected === actor.id, focus, pose)
       })
