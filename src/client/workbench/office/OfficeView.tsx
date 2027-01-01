@@ -509,7 +509,7 @@ export function OfficeView({
               </button>
             </div>
           )}
-          {placement.pending ? (
+          {placement.pending && (
             <div className="rt-bay-destination">
               <span role="status">
                 <strong>{member?.name}</strong>
@@ -519,14 +519,6 @@ export function OfficeView({
                 {t('cancel')} <kbd>Esc</kbd>
               </button>
             </div>
-          ) : (
-            (three || canMove) && (
-              <span className="rt-bay-tip">
-                {canMove && t('officeMove')}
-                {canMove && three && ' · '}
-                {three && t(pan && !close ? 'officePanTip' : 'officeOrbitTip')}
-              </span>
-            )
           )}
         </div>
       </div>

@@ -2342,6 +2342,8 @@ it('moves an office member only on a second click, preserving unread status and 
   vi.spyOn(room, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 600, 300))
   const handle = room.querySelector<HTMLElement>('[data-seat-id=worker]')!
   const marker = room.querySelector<HTMLElement>('.rt-bay-drop')!
+  expect(room.textContent).not.toContain(en.ui.officeMove)
+  expect(room.querySelector('.rt-bay-destination')).toBeNull()
   const floor = room.querySelector('canvas')!
   const where = { clientX: 300, clientY: 165, button: 0, detail: 1 }
   const pointer = (clientX: number, buttons: number) =>
@@ -2350,12 +2352,15 @@ it('moves an office member only on a second click, preserving unread status and 
   expect(room.querySelector('[data-pinned]')).toBeNull()
   fireEvent.click(handle.querySelector('span')!)
   expect(room.dataset.placing).toBe('worker')
+  expect(room.querySelector('.rt-bay-destination')?.textContent).toContain(en.ui.officeDestination)
   pointer(300, 0)
   expect(marker.hidden).toBe(false)
   expect(marker.dataset.valid).toBe('true')
   expect(handle.dataset.pinned).toBeUndefined()
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(marker.hidden).toBe(true)
+  expect(room.querySelector('.rt-bay-destination')).toBeNull()
+  expect(room.textContent).not.toContain(en.ui.officeMove)
   fireEvent.click(floor, where)
   expect(handle.dataset.pinned).toBeUndefined()
   fireEvent.click(room.querySelector<HTMLElement>('[data-seat-id=lead]')!)
