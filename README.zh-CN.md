@@ -36,7 +36,7 @@
 ![dsh-role-team 多栏联邦团队工作台：同屏并行推进多层组织、实时成员结构与四标签团队面板](docs/assets/zh/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.9.7
+dsh plugin --profile desktop add @descart/dsh-role-team@0.9.8
 ```
 
 ### 备份与恢复
@@ -336,7 +336,7 @@ update_scoped_brief({ text, ownScopes: ["src/payments/index.ts"], expectedHash }
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.7.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.8.tgz
 ```
 
 新建角色时或在「角色设定 → 默认配置」中设置「培养工作目录」，选择角色库以外的已有文件夹。插件从下一次提问开始使用该目录，支持从旧版自动沙箱切换。旧版中已指定其他目录的会话请点「新对话」。插件会向模型提供部分文件名及相关文本摘录，PDF 和 Office 文档需由模型调用可用工具查阅。清空设置后，每次新建对话会分配独立目录。
@@ -354,7 +354,7 @@ dsh plugin --profile desktop add ./descart-dsh-role-team-0.9.7.tgz
 已验证 DSH `0.4.0-rc.1`、`0.4.0-rc.2` 和 `0.4.1-alpha.1`。允许后续 0.4.x 版本通过宿主版本检查，具体接口仍需复测。升级时请在实际运行 DSH 的机器上更新相同配置并重启，无需删除角色库。开发者可以用下面的命令对其他版本的 DSH 做一次独立安装和启动检查。第二个参数为待测 DSH 的 CLI 脚本路径，省略时使用开发依赖。测试需要 pnpm，使用临时角色和本机 MQTT 服务，不调用模型。
 
 ```sh
-npm run check:host -- ./descart-dsh-role-team-0.9.7.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
+npm run check:host -- ./descart-dsh-role-team-0.9.8.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
 ```
 
 ### 培养会话动态（0.7.0-dsh04.8）

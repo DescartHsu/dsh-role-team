@@ -4,6 +4,12 @@ All notable changes to `dsh-role-team` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.8] - 2027-01-01
+
+### Changed
+
+- Removed the permanent movement and camera instructions from the virtual office. The destination prompt and Cancel button still appear when you select an idle member to move.
+
 ## [0.9.7] - 2027-01-01
 
 ### Added
