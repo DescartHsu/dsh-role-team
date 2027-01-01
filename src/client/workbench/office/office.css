@@ -150,8 +150,22 @@
 .rt-bay [data-3d] .rt-bay-seat[data-compact]:not(:is(:focus-visible,:hover,[aria-pressed=true])) span { padding:3px; }
 .rt-bay [data-3d] .rt-bay-seat[data-compact]:is(:focus-visible,:hover) span { max-width: 140px; flex: none; }
 .rt-bay [data-3d] .rt-bay-seat:is(:focus-visible,:hover) { z-index:1; }
-.rt-bay .rt-bay-seat[data-movable] { cursor: grab; touch-action: none; }
-.rt-bay .rt-bay-seat[data-movable]:active { cursor: grabbing; }
+.rt-bay .rt-bay-seat[data-movable] { cursor: pointer; touch-action: manipulation; }
+.rt-bay canvas[data-pan] { cursor: move; }
+.rt-bay .rt-bay-room[data-placing] > canvas:not(:active) { cursor: crosshair; }
+.rt-bay .rt-bay-room .rt-bay-seat[data-placing] span {
+  background: #86ffe1; color: #123647; border-color: #edfffc; box-shadow: 0 0 0 2px #16695f, 0 3px 9px #10283950;
+}
+.rt-bay-destination {
+  position: absolute; z-index: 6; right: 12px; top: 12px; display: flex; align-items: center;
+  gap: 10px; background: #132c40f2; color: white; border-radius: 9px; padding: 4px 5px 4px 11px;
+  box-shadow: 0 2px 8px #0b263838; font-size: 12px;
+}
+.rt-bay-destination span { display: flex; align-items: center; gap: 9px; }
+.rt-bay-destination strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 15cqw; color: var(--bay-mint); }
+.rt-bay .rt-bay-destination button { background: #ffffff14; padding: 3px 6px; border-radius: 5px; }
+.rt-bay .rt-bay-destination button:hover { background: #ffffff29; }
+.rt-bay-destination kbd { border: 1px solid #ffffff55; border-radius: 4px; font: inherit; font-size: 10px; padding: 0 3px; }
 .rt-bay .rt-bay-seat[data-pinned] span::after {
   content: ''; width: 6px; height: 6px; flex: none; border: 1px solid #163243;
   border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--bay-mint);
@@ -168,8 +182,10 @@
 }
 .rt-bay-drop[data-valid=false] { background: #ff514875; box-shadow: 0 0 0 2px #8b3434; }
 .rt-bay-drop[data-valid=false] span { background: #803730; color: white; }
-.rt-bay-drop[data-valid=false] span:first-child, .rt-bay-drop[data-valid=true] span:last-child { display: none; }
+.rt-bay-drop[data-valid=true] span { display: none; }
 @container bay (max-width: 640px) {
+  .rt-bay-destination :is(strong, kbd) { display: none; }
+  .rt-bay-destination { top: auto; bottom: 8px; right: 8px; }
   .rt-bay .rt-bay-tip { display: none; }
   .rt-bay .rt-bay-release { padding: 4px; font-size: 11px; }
 }

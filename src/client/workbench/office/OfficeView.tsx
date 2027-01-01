@@ -222,6 +222,7 @@ export function OfficeView({
     visible,
     JSON.stringify([three ? width / height < 1.12 : grid.w, three, visible.map((m) => m.id)]),
     canMove,
+    selected,
     onSelect,
   )
   const view: View = {
@@ -417,6 +418,7 @@ export function OfficeView({
       <div className="rt-bay-view" ref={viewport} data-3d={three || undefined} data-room={look.room}>
         <div
           className="rt-bay-room"
+          data-placing={placement.pending || undefined}
           {...placement.handlers}
           style={
             three
@@ -453,15 +455,16 @@ export function OfficeView({
                   key={m.id}
                   data-seat-id={m.id}
                   data-movable={(canMove && canPlace(m.state)) || undefined}
+                  data-placing={placement.pending === m.id || undefined}
                   data-pinned={!!placement.get(m.id) || undefined}
                   data-state={m.state}
                   aria-pressed={member.id === m.id}
                   aria-label={label}
-                  title={[label, canMove && canPlace(m.state) && t('officeDrag'), m.detail]
+                  title={[label, canMove && canPlace(m.state) && t('officeMove'), m.detail]
                     .filter(Boolean)
                     .join(' · ')}
                   disabled={!!editing && m.id !== member.id}
-                  onClick={() => onSelect(m.id)}
+                  onClick={() => placement.choose(m.id)}
                   style={
                     three
                       ? undefined
@@ -482,7 +485,6 @@ export function OfficeView({
             })}
           </div>
           <div ref={placement.marker} hidden className="rt-bay-drop" aria-hidden="true">
-            <span>{t('officeDrop')}</span>
             <span>{t('officeNoDrop')}</span>
           </div>
           {three && !close && (
@@ -507,12 +509,24 @@ export function OfficeView({
               </button>
             </div>
           )}
-          {(three || canMove) && (
-            <span className="rt-bay-tip">
-              {canMove && t('officeDrag')}
-              {canMove && three && ' · '}
-              {three && t(pan && !close ? 'officePanTip' : 'officeOrbitTip')}
-            </span>
+          {placement.pending ? (
+            <div className="rt-bay-destination">
+              <span role="status">
+                <strong>{member?.name}</strong>
+                {t('officeDestination')}
+              </span>
+              <button type="button" onClick={placement.cancel}>
+                {t('cancel')} <kbd>Esc</kbd>
+              </button>
+            </div>
+          ) : (
+            (three || canMove) && (
+              <span className="rt-bay-tip">
+                {canMove && t('officeMove')}
+                {canMove && three && ' · '}
+                {three && t(pan && !close ? 'officePanTip' : 'officeOrbitTip')}
+              </span>
+            )
           )}
         </div>
       </div>

@@ -8,12 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Drag an idle member or their nameplate in the 3D or pixel office. Preview the landing spot, press Esc to cancel, or release to walk there. Paused animation places the member immediately.
+- Click an idle member or their nameplate in the 3D or pixel office, then click open floor to walk there. Preview the destination, click another member to switch, or press Esc to cancel. Paused animation places the member immediately.
 - Choose **Resume roaming** to let a member wander again. A new task releases the placement automatically. Positions are local to the current view and leave team assignments and unread messages intact.
 
 ### Fixed
 
-- Kept 3D nameplates steady when the pointer passes over them so grabbing a nameplate no longer rotates the camera.
+- Kept 3D nameplates steady when the pointer passes over them. Dragging the camera does not send a movement command.
 
 ## [0.9.6] - 2027-01-01
 

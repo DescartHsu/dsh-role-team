@@ -8,7 +8,7 @@ import { wing, deck, type Zone } from './rooms.js'
 import { studio } from './studio.js'
 import { portraitLens } from './portraitLens.js'
 import type { View } from './scene.js'
-import type { Picker } from './placement.js'
+import { dragThreshold, type Picker } from './placement.js'
 
 export function Diorama({
   view,
@@ -97,7 +97,7 @@ export function Diorama({
     let azimuth = close ? -0.22 : portrait ? 0.04 : 0.091,
       elevation = close ? 0.134 : portrait ? 0.786 : 0.704,
       zoom = 1
-    const pointers = new Map<number, { x: number; y: number }>()
+    const pointers = new Map<number, { x: number; y: number; dragging?: boolean }>()
     let last = performance.now(),
       elapsed = clock.current,
       frame = 0,
@@ -360,6 +360,8 @@ export function Diorama({
       const drag = pointers.get(e.pointerId)
       if (!drag) return
       const other = Array.from(pointers.values()).find((p) => p !== drag)
+      if (!other && !drag.dragging && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < dragThreshold)
+        return
       if (other) {
         const span = Math.max(1, Math.hypot(drag.x - other.x, drag.y - other.y))
         zoom = T.MathUtils.clamp(
@@ -380,7 +382,7 @@ export function Diorama({
         )
         elevation = T.MathUtils.clamp(elevation + (e.clientY - drag.y) * 0.006, close ? 0.029 : 0.34, 1.13)
       }
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, dragging: true })
       project()
     }
     const wheel = (e: WheelEvent) => {
@@ -423,7 +425,7 @@ export function Diorama({
   return (
     <canvas
       ref={ref}
-      style={{ cursor: pan && !close ? 'move' : 'grab' }}
+      data-pan={(pan && !close) || undefined}
       aria-hidden="true"
       onDoubleClick={() => setReset((r) => r + 1)}
     />

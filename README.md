@@ -76,7 +76,7 @@ For a custom character, select a member in 3D, choose **Customize office**, impo
 
 When uploading over a remote connection, follow the progress in **Customize office**. If the transfer stops, keep the preview open and select **Save** again after reconnecting. When loading fails, select a name in the warning to locate the desk and choose **Retry**. If GLB data is still incomplete, choose **Customize office** and **Replace GLB**, select the original file and save. You can keep your current character until the replacement succeeds.
 
-**Move a member.** In the 3D or pixel office, drag an idle character or their nameplate onto open floor. A green marker shows the destination. Release to walk there or press **Esc** to cancel. With animation paused, the move is immediate. Drag empty space in 3D to control the camera. Leave close-up or customization mode before moving a member.
+**Move a member.** In the 3D or pixel office, click an idle character or their nameplate, then click an open spot on the floor. A green marker previews the destination. Click another member to switch, or press **Esc** or **Cancel** to stop choosing a spot. With animation paused, the move is immediate. Dragging empty space in 3D still controls the camera. Leave close-up or customization mode before moving a member.
 
 The member stays there until you move them again, click **Resume roaming**, or they need to return to work. Members with unread replies can also move without marking the replies as read. Placement is local to the current office layout and resets when you leave the office or switch floors or view types. It does not reassign desks or start a task.
 

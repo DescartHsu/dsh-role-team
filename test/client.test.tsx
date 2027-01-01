@@ -2321,7 +2321,7 @@ it('names the affected office image, ignores hidden GLBs and retries only the fa
   expect(reads.filter(id => id === 'writer')).toHaveLength(4)
 })
 
-it('cancels an office drag, keeps unread status and releases the member on work', async () => {
+it('moves an office member only on a second click, preserving unread status and prioritizing work', async () => {
   installTestStorage()
   const run = { runId: 'a', title: 'Studio', status: 'active', leaderSeatId: 'lead', rootSessionId: 'lead-session' }
   const seats = [seat('lead', null), seat('worker', 'lead')]
@@ -2342,37 +2342,57 @@ it('cancels an office drag, keeps unread status and releases the member on work'
   vi.spyOn(room, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 600, 300))
   const handle = room.querySelector<HTMLElement>('[data-seat-id=worker]')!
   const marker = room.querySelector<HTMLElement>('.rt-bay-drop')!
-  handle.setPointerCapture = vi.fn()
-  const pointer = (type: string, clientX: number) => {
-    const event = new MouseEvent(type, { bubbles: true, clientX, clientY: 165, button: 0 })
-    Object.defineProperty(event, 'pointerId', { value: 1 })
-    fireEvent(handle, event)
-  }
-  const drag = () => {
-    pointer('pointerdown', 535)
-    pointer('pointermove', 533)
-    expect(marker.hidden).toBe(true)
-    pointer('pointermove', 300)
-    expect(marker.hidden).toBe(false)
-    expect(marker.dataset.valid).toBe('true')
-  }
-  drag()
-  fireEvent.keyDown(window, { key: 'Escape' })
-  pointer('pointerup', 300)
+  const floor = room.querySelector('canvas')!
+  const where = { clientX: 300, clientY: 165, button: 0, detail: 1 }
+  const pointer = (clientX: number, buttons: number) =>
+    fireEvent(floor, new MouseEvent('pointermove', { bubbles: true, clientX, clientY: 165, buttons }))
+  fireEvent.click(floor, where)
+  expect(room.querySelector('[data-pinned]')).toBeNull()
+  fireEvent.click(handle.querySelector('span')!)
+  expect(room.dataset.placing).toBe('worker')
+  pointer(300, 0)
+  expect(marker.hidden).toBe(false)
+  expect(marker.dataset.valid).toBe('true')
   expect(handle.dataset.pinned).toBeUndefined()
-  drag()
-  pointer('pointerup', 300)
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(marker.hidden).toBe(true)
+  fireEvent.click(floor, where)
+  expect(handle.dataset.pinned).toBeUndefined()
+  fireEvent.click(room.querySelector<HTMLElement>('[data-seat-id=lead]')!)
+  fireEvent.click(handle)
+  expect(room.dataset.placing).toBe('worker')
+  fireEvent.click(floor, { ...where, clientY: 5 })
+  expect(marker.dataset.valid).toBe('false')
+  expect(room.dataset.placing).toBe('worker')
+  fireEvent(floor, new MouseEvent('pointerdown', { bubbles: true, ...where }))
+  pointer(400, 1)
+  pointer(300, 1)
+  fireEvent.click(floor, where)
+  expect(handle.dataset.pinned).toBeUndefined()
+  expect(room.dataset.placing).toBe('worker')
+  fireEvent.click(floor, where)
+  expect(room.dataset.placing).toBeUndefined()
   expect(handle.dataset.state).toBe('seatUnread')
   expect(handle.dataset.pinned).toBe('true')
+  fireEvent.click(handle)
+  fireEvent.click(room.querySelector<HTMLElement>('.rt-bay-destination button')!)
+  expect(handle.dataset.pinned).toBe('true')
+  expect(room.dataset.placing).toBeUndefined()
   fireEvent.click(screen.getByText(en.ui.officeRelease))
   expect(handle.dataset.pinned).toBeUndefined()
-  drag()
-  pointer('pointerup', 300)
+  fireEvent.click(handle)
+  fireEvent.click(floor, where)
+  fireEvent.click(handle)
+  expect(room.dataset.placing).toBe('worker')
   act(() => {
     states.set(id, { running: true, completionUnread: false, completionFailed: false, pendingInteraction: undefined })
     listeners.forEach(fn => fn())
   })
   expect(handle.dataset.movable).toBeUndefined()
+  expect(handle.dataset.pinned).toBeUndefined()
+  expect(room.dataset.placing).toBeUndefined()
+  fireEvent.click(handle)
+  fireEvent.click(floor, where)
   expect(handle.dataset.pinned).toBeUndefined()
   expect(screen.queryByText(en.ui.officeRelease)).toBeNull()
   expect(call.mock.calls.some(([method]) => method === 'saveOffice')).toBe(false)

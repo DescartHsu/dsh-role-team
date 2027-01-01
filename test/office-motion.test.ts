@@ -17,7 +17,7 @@ import { capacity, plan } from '../src/client/workbench/office/scene.js'
 import { layout, separateLabels } from '../src/client/workbench/office/layout.js'
 import { Walkways, studioWalkways } from '../src/client/workbench/office/walkways.js'
 
-describe('Office drag destinations', () => {
+describe('Office movement destinations', () => {
   it.each([false, true])(
     'routes between workstations and open areas without crossing desks (portrait %s)',
     (portrait) => {

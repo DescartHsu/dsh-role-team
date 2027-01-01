@@ -3,6 +3,9 @@ import { canPlace } from './commute.js'
 import type { Location } from './relay.js'
 import type { Member } from './OfficeView.js'
 
+// Camera controls and floor clicks use the same movement threshold in CSS pixels.
+export const dragThreshold = 5
+
 export type Drop = { x: number; y: number; position: Location }
 // Pointer and marker coordinates are fractions of the rendered room, including
 // when the canvas is scaled for a high-DPI window.
@@ -11,52 +14,59 @@ export type Picker = {
   hit?(x: number, y: number): string | undefined
 }
 
-type Grab = {
-  id: string
-  pointer: number
-  element: HTMLElement
-  startX: number
-  startY: number
-  moving: boolean
+function point(e: MouseEvent<HTMLDivElement>) {
+  const rect = e.currentTarget.getBoundingClientRect()
+  return [(e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height] as const
 }
 
 export function usePlacement(
   members: Member[],
   layout: string,
   enabled: boolean,
+  selected: string,
   select: (id: string) => void,
 ) {
   const picker = useRef<Picker>()
   const marker = useRef<HTMLDivElement>(null)
-  const grab = useRef<Grab>()
-  const suppressClick = useRef(false)
+  const press = useRef<{ x: number; y: number; moved: boolean }>()
   const [saved, setSaved] = useState(() => new Map<string, Location>())
+  // The workbench always selects a member. Only an explicit click in the room
+  // should make the next floor click issue a movement command.
+  const [pending, setPending] = useState<string>()
   const movable = (id: string) => members.some((m) => m.id === id && canPlace(m.state))
-  const reset = (id: string) =>
+  const hide = () => {
+    if (marker.current) marker.current.hidden = true
+  }
+  const cancel = () => {
+    hide()
+    setPending(undefined)
+  }
+  const choose = (id: string) => {
+    hide()
+    select(id)
+    setPending(enabled && movable(id) && pending !== id ? id : undefined)
+  }
+  const reset = (id: string) => {
+    cancel()
     setSaved((old) => {
       const next = new Map(old)
       next.delete(id)
       return next
     })
-  const cancel = () => {
-    const current = grab.current
-    grab.current = undefined
-    if (marker.current) marker.current.hidden = true
-    if (current?.element.hasPointerCapture?.(current.pointer))
-      current.element.releasePointerCapture(current.pointer)
   }
   useLayoutEffect(() => {
+    cancel()
     setSaved(new Map())
-    return cancel
   }, [layout])
   useLayoutEffect(() => {
-    if (grab.current && (!enabled || !movable(grab.current.id))) cancel()
+    if (pending && (!enabled || pending !== selected || !movable(pending))) cancel()
     if ([...saved.keys()].some((id) => !movable(id)))
       setSaved(new Map([...saved].filter(([id]) => movable(id))))
-  }, [members, enabled, saved])
+  }, [members, enabled, saved, selected, pending])
   useLayoutEffect(() => {
+    if (!pending) return
     const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && grab.current) {
+      if (event.key === 'Escape') {
         event.stopImmediatePropagation()
         cancel()
       }
@@ -67,77 +77,80 @@ export function usePlacement(
       window.removeEventListener('blur', cancel)
       window.removeEventListener('keydown', escape, true)
     }
-  }, [])
+  }, [pending])
 
-  function point(e: PointerEvent<HTMLDivElement>) {
-    const rect = e.currentTarget.getBoundingClientRect()
-    return [(e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height] as const
-  }
-  const handlers = {
-    onClickCapture(e: MouseEvent<HTMLDivElement>) {
-      if (suppressClick.current && e.detail > 0) {
-        e.preventDefault()
-        e.stopPropagation()
-      }
-      suppressClick.current = false
-    },
-    onPointerDownCapture(e: PointerEvent<HTMLDivElement>) {
-      suppressClick.current = false
-      if (!enabled || e.button !== 0 || e.shiftKey || grab.current || !picker.current) return
-      const target = e.target as HTMLElement
-      const button = target.closest<HTMLElement>('.rt-bay-seat')
-      const id =
-        button?.dataset.seatId ??
-        (target.tagName === 'CANVAS' ? picker.current.hit?.(...point(e)) : undefined)
-      if (!id || !movable(id)) return
-      e.stopPropagation()
-      const element = button ?? target
-      grab.current = {
-        id,
-        element,
-        pointer: e.pointerId,
-        startX: e.clientX,
-        startY: e.clientY,
-        moving: false,
-      }
-      element.setPointerCapture(e.pointerId)
-    },
-    onPointerMove(e: PointerEvent<HTMLDivElement>) {
-      const g = grab.current,
-        node = marker.current
-      if (!g || g.pointer !== e.pointerId || !node) return
-      if (!g.moving && Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < 5) return
-      g.moving = true
-      suppressClick.current = true
-      const [x, y] = point(e)
-      const inside = x >= 0 && x <= 1 && y >= 0 && y <= 1
-      const drop = inside ? picker.current?.drop(x, y, g.id) : undefined
-      node.hidden = !inside
-      node.dataset.valid = String(!!drop)
-      node.style.left = (drop?.x ?? x) * 100 + '%'
-      node.style.top = (drop?.y ?? y) * 100 + '%'
-    },
-    onPointerUp(e: PointerEvent<HTMLDivElement>) {
-      const g = grab.current
-      if (!g || g.pointer !== e.pointerId) return
+  function handlePoint(e: MouseEvent<HTMLDivElement>, commit: boolean) {
+    const node = marker.current
+    if (!enabled || !node || !picker.current || (e.target as HTMLElement).tagName !== 'CANVAS') return hide()
+    const [x, y] = point(e)
+    if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return hide()
+    const hit = picker.current.hit?.(x, y)
+    if (hit) {
+      if (commit) choose(hit)
+      return hide()
+    }
+    if (!pending) return
+    const drop = picker.current.drop(x, y, pending)
+    if (commit && drop) {
+      setSaved((old) => new Map(old).set(pending, drop.position))
       cancel()
-      if (!g.moving) {
-        if (g.element.tagName === 'CANVAS') select(g.id)
+      return
+    }
+    node.hidden = false
+    node.dataset.valid = String(!!drop)
+    node.style.left = (drop?.x ?? x) * 100 + '%'
+    node.style.top = (drop?.y ?? y) * 100 + '%'
+  }
+  // The 3D camera owns pointer capture. Browsers can dispatch click on the
+  // canvas after a pan, rotation or pinch, even when the pointer returns home.
+  const handlers = {
+    onPointerDownCapture(e: PointerEvent<HTMLDivElement>) {
+      if (!(e.target as Element).closest('canvas, .rt-bay-seat')) {
+        press.current = undefined
         return
       }
-      const [x, y] = point(e)
-      if (!enabled || !movable(g.id) || x < 0 || x > 1 || y < 0 || y > 1) return
-      const drop = picker.current?.drop(x, y, g.id)
-      if (!drop) return
-      setSaved((old) => new Map(old).set(g.id, drop.position))
-      select(g.id)
+      press.current = {
+        x: e.clientX,
+        y: e.clientY,
+        moved: e.isPrimary === false || e.button !== 0 || e.shiftKey,
+      }
     },
-    onLostPointerCapture(e: PointerEvent<HTMLDivElement>) {
-      if (e.pointerId === grab.current?.pointer) cancel()
+    onPointerMoveCapture(e: PointerEvent<HTMLDivElement>) {
+      const start = press.current
+      if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) >= dragThreshold) start.moved = true
+      if (!pending) return
+      if (e.buttons || e.shiftKey) return hide()
+      handlePoint(e, false)
     },
-    onPointerCancel(e: PointerEvent<HTMLDivElement>) {
-      if (e.pointerId === grab.current?.pointer) cancel()
+    onPointerCancel() {
+      press.current = undefined
+      hide()
+    },
+    onPointerLeave: hide,
+    onWheelCapture: hide,
+    onClickCapture(e: MouseEvent<HTMLDivElement>) {
+      const start = press.current
+      press.current = undefined
+      if (
+        e.detail > 0 &&
+        start &&
+        (start.moved || Math.hypot(e.clientX - start.x, e.clientY - start.y) >= dragThreshold)
+      ) {
+        e.preventDefault()
+        e.stopPropagation()
+        return
+      }
+      if (e.button === 0 && !e.shiftKey) handlePoint(e, true)
     },
   }
-  return { picker, marker, handlers, reset, get: (id: string) => (movable(id) ? saved.get(id) : undefined) }
+  return {
+    picker,
+    marker,
+    handlers,
+    reset,
+    choose,
+    pending,
+    cancel,
+    get: (id: string) => (movable(id) ? saved.get(id) : undefined),
+  }
 }
