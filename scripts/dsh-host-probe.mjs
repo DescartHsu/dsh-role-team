@@ -51,6 +51,37 @@ async function run(api) {
   assert.deepEqual((await api.listModelPresets({}))[0].roleModels, preset.roleModels)
   assert.equal(await api.deleteModelPreset({ id: preset.id }), true)
 
+  const {run} = await api.createTeam({title:'Demo team',roleId:a,workspaceCwd:join(root,'Sender')})
+  const live = command => api.officeLive({runId:run.runId,command})
+  const info = await live({type:'status'})
+  assert(!info.room && !info.error, 'Viewer must be available but off by default')
+  const started = await live({type:'start',origin:info.origin,names:false,excerpts:false})
+  assert(started.room?.url,'Missing pairing URL')
+  const link = new URL(started.room.url)
+  const send = (route, key) => fetch(link.origin + link.pathname + route, {
+    method:'POST', headers:{Origin:link.origin, 'X-Office-Session':key}
+  })
+  try {
+    assert.equal((await fetch(link)).status,200)
+    const script = await fetch(link.origin + link.pathname + '/viewer.js')
+    assert.equal(script.status,200)
+    assert((await script.text()).length > 100000)
+    const pair = await send('/pair',link.hash.slice(1))
+    assert.equal(pair.status,200)
+    const { secret, code } = await pair.json()
+    assert.equal((await send('/state',secret)).status,202)
+    const [device] = (await live({type:'status'})).room.devices
+    assert.equal(device.code,code)
+    await live({type:'approve',device:device.id})
+    const response = await send('/state',secret)
+    assert.equal(response.status,200)
+    const data = await response.json()
+    assert.equal(data.members[0].name,'#1')
+    assert(!JSON.stringify(data).includes(run.rootSessionId))
+    await live({type:'remove',device:device.id})
+    assert.equal((await send('/state',secret)).status,403)
+  } finally { await live({type:'stop'}) }
+
   const status = roleId => api.remoteChatStatus({ roleId })
   const edit = (roleId, edit) => api.remoteChatConfigure({ roleId, edit })
   const [x, y] = await Promise.all([status(a), status(b)])

@@ -775,7 +775,7 @@ export class FederationRuntime implements FederatedRuntimeView {
     return false
   }
 
-  private activity(id: string) {
+   activity(id: string) {
     const seats = this.store.read(id).seats.filter((s) => s.status === 'active')
     const pending = this.pendingApprovalSessions()
     const runningSeatIds: string[] = []

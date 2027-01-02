@@ -40,7 +40,7 @@ This fork tracks [upstream 0.7.1 and its follow-up fix](https://github.com/Zhang
 ![dsh-role-team multi-column federated workbench with live org tree and team panels](docs/assets/en/workbench.png)
 
 ```sh
-dsh plugin --profile desktop add @descart/dsh-role-team@0.10.0
+dsh plugin --profile desktop add @descart/dsh-role-team@0.11.0
 ```
 
 ### Backup and restore
@@ -65,6 +65,18 @@ Choose **Topology** in the team workbench. Solid lines show reporting relationsh
 Search by member name and press Enter to reveal a folded branch or cycle through matches. Select a member to inspect status, manager and related work. Double-click or use **Open chat** to enter the conversation. Browsing preserves unread messages. Drag to pan, use the wheel or pinch to zoom, and click the zoom percentage to fit the whole team. Change reporting relationships in the existing tree editor.
 
 ### Team office
+
+#### Live activity and remote viewing
+
+Open **Team workbench → Office → Live activity** to toggle bubbles, follow a speaker, or opt into local speech synthesis. The feed holds up to 100 entries for five minutes. States use fixed labels. Handoffs use board summaries. Only completed reports delivered to a parent while the office is open can appear as report excerpts. Watching makes no additional model calls.
+
+1. The host owner opens **Remote viewing** for an active team. The default view shares numbers, states and handoff relationships. Names and manual excerpt sharing require separate opt-ins.
+2. Use the trusted HTTPS origin of a reachable DSH web server. A private HTTPS gateway can forward only `/role-team-office` and its subpaths, preserving Host, Origin and X-Office-Session headers. Supply the origin alone, without a login link. HTTP loopback is for previews on the host only. The plugin does not create tunnels, bind additional ports or change firewall settings.
+3. Scan the single-use QR code or open the invitation on another device. Match the six digits and approve on the host within two minutes. Generate a new invitation per device, up to eight per team.
+4. To show a specific excerpt, select **Share this entry** in Live activity, review the text and confirm. Only currently approved viewers receive that text. The viewer uses built-in characters and has no chat, file, movement or approval controls.
+5. Keep the DSH host and web server running. The desktop office can be closed. Disconnected views mark state as unknown and resync on return. Revoke individual devices or stop the whole room at any time. Rooms expire after two hours and do not survive restarts.
+
+#### Room and characters
 
 Choose a team and open **Office** in the workbench. Both the pixel and 3D views place one desk per member, including the leader, with up to 20 members per floor. Desks rearrange when members join or leave. For teams larger than six, use the member count to find anyone across floors. Select a desk to see its current task and open that member’s existing chat. Status counters cycle through active members and outstanding approvals or replies. Moving envelopes indicate live delegations on this floor.
 
@@ -321,7 +333,7 @@ There is no universal topology (forcing 3 layers onto 12 independent tasks slowe
 ```sh
 npm ci
 npm pack
-dsh plugin --profile desktop add ./descart-dsh-role-team-0.10.0.tgz
+dsh plugin --profile desktop add ./descart-dsh-role-team-0.11.0.tgz
 ```
 
 Set **Training workspace** when creating a role or under **Defaults**. Choose an existing folder outside the role library. The plugin applies the folder on your next question, including chats in legacy automatic sandboxes. Start a new chat if a legacy conversation already has a different custom directory. The model receives a partial file listing and relevant text excerpts. PDF and Office documents require available document tools. Clear the field to give each new session its own folder.
@@ -339,7 +351,7 @@ Use model assignment in the team workbench to route members to different models 
 Verified with DSH `0.4.0-rc.1`, `0.4.0-rc.2` and `0.4.1-alpha.1`. The host accepts later 0.4.x builds within the range. Recheck API compatibility on new releases. Update the active profile on the host and restart DSH. Keep the role library in place. To test another DSH release, pass its CLI entry point as the optional second argument below. The check needs pnpm and uses a temporary profile, synthetic roles and a loopback MQTT broker with no model calls.
 
 ```sh
-npm run check:host -- ./descart-dsh-role-team-0.10.0.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
+npm run check:host -- ./descart-dsh-role-team-0.11.0.tgz ./node_modules/@deepseek-ai/dsh/lib/bin.js
 ```
 
 ### Coaching activity (0.7.0-dsh04.8)

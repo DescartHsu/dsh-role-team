@@ -2321,6 +2321,32 @@ it('names the affected office image, ignores hidden GLBs and retries only the fa
   expect(reads.filter(id => id === 'writer')).toHaveLength(4)
 })
 
+it('offers actual delivered reports without enabling a remote share', async () => {
+  installTestStorage()
+  const run = { runId: 'a', title: 'Studio', status: 'active', leaderSeatId: 'lead', rootSessionId: 'lead-session' }
+  const seats = [seat('lead', null), seat('worker', 'lead')]
+  const call = vi.fn(async (method: string) => {
+    if (method === 'listTeams') return [run]
+    if (method === 'getTeam') return { run, seats }
+    if (method === 'officeReports') return [{ key: 'r1', from: 'worker', to: 'lead', text: 'Comparison finished', at: Date.now() }]
+    if (method === 'officeLive') return { origin: 'https://example.test' }
+    return []
+  })
+  const h = harness(call)
+  h.mount(<Workbench roles={[]} />)
+  fireEvent.click(await screen.findByText(en.ui.office))
+  await waitFor(() => expect(document.querySelector('.rt-live-bubble')?.textContent).toContain('Comparison finished'))
+  expect(call.mock.calls.some(([key]) => key === 'officeLive')).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: en.ui.liveFeed }))
+  expect(document.querySelector('.rt-live-row')?.textContent).toContain('Comparison finished')
+  fireEvent.click(screen.getByRole('button', { name: en.ui.liveBubbles }))
+  expect(document.querySelector('.rt-live-bubble')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: en.ui.liveObserve }))
+  await screen.findByRole('button', { name: en.ui.liveStart })
+  expect(call).toHaveBeenCalledWith('officeLive', { runId: 'a', command: { type: 'status' } })
+  expect(call.mock.calls.filter(([key]) => key === 'officeLive')).toHaveLength(1)
+})
+
 it('moves an office member only on a second click, preserving unread status and prioritizing work', async () => {
   installTestStorage()
   const run = { runId: 'a', title: 'Studio', status: 'active', leaderSeatId: 'lead', rootSessionId: 'lead-session' }

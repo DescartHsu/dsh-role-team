@@ -25,6 +25,7 @@ export function usePlacement(
   enabled: boolean,
   selected: string,
   select: (id: string) => void,
+  readOnly = false,
 ) {
   const picker = useRef<Picker>()
   const marker = useRef<HTMLDivElement>(null)
@@ -81,7 +82,7 @@ export function usePlacement(
 
   function handlePoint(e: MouseEvent<HTMLDivElement>, commit: boolean) {
     const node = marker.current
-    if (!enabled || !node || !picker.current || (e.target as HTMLElement).tagName !== 'CANVAS') return hide()
+    if ((!enabled && !readOnly) || !node || !picker.current || (e.target as HTMLElement).tagName !== 'CANVAS') return hide()
     const [x, y] = point(e)
     if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return hide()
     const hit = picker.current.hit?.(x, y)
@@ -89,7 +90,7 @@ export function usePlacement(
       if (commit) choose(hit)
       return hide()
     }
-    if (!pending) return
+    if (!enabled || !pending) return
     const drop = picker.current.drop(x, y, pending)
     if (commit && drop) {
       setSaved((old) => new Map(old).set(pending, drop.position))

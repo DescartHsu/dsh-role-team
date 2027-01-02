@@ -12,6 +12,9 @@ import schema from '@deepseek-ai/schemastery'
 import { activityIndex, roleActivity, updateActivity } from './training/activity.js'
 import { BackupManager } from './backup/index.js'
 import { ReleaseCheck } from './release-check.js'
+import { OfficeLive, type OfficeWeb } from './office-live.js'
+import { OfficeReports } from './office-reports.js'
+import { officeSource } from './office-source.js'
 import { attachDshGo } from './dsh-go/index.js'
 import { FederationError } from '../shared/federation.js'
 import { ScopedBriefError } from './federation/briefs.js'
@@ -77,6 +80,8 @@ export default class RoleTeamService extends TypertRemoteService implements Role
   private readonly pathSetting: Volatile<string>
   private roles!: RoleStore
   private federated?: FederationRuntime
+  private observer?: OfficeLive
+  private reports?: OfficeReports
   private mounted?: TeamRuntime
   private disposed = false
   private ready = false
@@ -211,6 +216,11 @@ export default class RoleTeamService extends TypertRemoteService implements Role
         this.federated = fed
         runtime.federation = fed
         runtime.training.federation = fed
+        const observer = new OfficeLive(officeSource(runtime, fed), () => host.get('webServer') as unknown as OfficeWeb | undefined)
+        this.observer = observer
+        const reports = new OfficeReports()
+        this.reports = reports
+        host.on('session/event', (session,event) => reports.receive(session.id,event), {global:true})
         this.mounted = runtime
         lastRuntime = runtime
         lastFederation = fed
@@ -219,6 +229,10 @@ export default class RoleTeamService extends TypertRemoteService implements Role
           if (this.mounted === runtime) this.mounted = undefined
           if (this.federated === fed) this.federated = undefined
           if (this.backups === backups) this.backups = undefined
+          reports.dispose()
+          if (this.reports === reports) this.reports = undefined
+          observer.dispose()
+          if (this.observer === observer) this.observer = undefined
           await backups.stop()
           await fed.dispose()
           await runtime.dispose()
@@ -519,6 +533,21 @@ export default class RoleTeamService extends TypertRemoteService implements Role
       parent = this.index.seats.get(parent)?.parentSeatId ?? null
     }
     return { name: senderSeat ? members.get(senderSeat)! : null, fromParent: !!senderSeat && ancestors.has(senderSeat) }
+  }
+
+  @Remote async officeReports(input: Input<'officeReports'>) {
+    if (principalOf(this.ctx.invocation)) return []
+    const { runId } = runtimeMethods.officeReports[0].parse(input)
+    const runtime = await this.readyRuntime()
+    const team = this.federated?.hasRun(runId) ? this.federated.legacyTeam(runId) : runtime.getTeam(runId)
+    return team.run.status === 'active' ? this.reports!.read(runId,team.seats) : []
+  }
+
+  @Remote async officeLive(input: Input<'officeLive'>) {
+    if (principalOf(this.ctx.invocation)) return { origin: '', error: 'access' as const }
+    const { runId, command } = runtimeMethods.officeLive[0].parse(input)
+    await this.waitReady()
+    return this.observer!.manage(runId, command)
   }
 
   @Remote async getTeam(request: Input<'getTeam'>) {

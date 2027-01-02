@@ -64,7 +64,7 @@ try {
     if (status) throw Error(status)
     await delay(200)
   }
-  console.log('PASS activation, role bookshelf, DOCX extraction, automation defaults, model presets, MQTT presence, message and receipt')
+  console.log('PASS activation, role bookshelf, DOCX extraction, automation defaults, model presets, office viewer pairing and revocation, MQTT presence, message and receipt')
 } catch (error) {
   // Do not print server URLs, which can contain temporary access tokens.
   console.error(output.replace(/https?:\/\/\S+/g, '[url]').replaceAll(root, '[temp]'))

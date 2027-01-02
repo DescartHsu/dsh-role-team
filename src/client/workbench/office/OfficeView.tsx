@@ -7,6 +7,7 @@ import { capacity, plan, renderer, type Link, type Plan, type View } from './sce
 import { styleSeed, type OfficeState } from './sprites.js'
 import type { AssetIssue, MeshFile } from './assets.js'
 import { usePlacement, type Picker } from './placement.js'
+import { useLive, Speech, type LiveOptions } from './Live.js'
 import { canPlace } from './commute.js'
 
 export type Member = {
@@ -24,7 +25,7 @@ export type Member = {
   figure?: OfficeFigure
   custom?: boolean
 }
-type Props = Customize & {
+type Props = Customize & LiveOptions & {
   retryAssets(): void
   retrying: boolean
   members: Member[]
@@ -37,6 +38,8 @@ type Props = Customize & {
   t: Ui['t']
 }
 const shapes = {
+  waves: 'M2 12h5l4-8 4 16 3-8h4',
+  screen: 'M3 4h18v13H3zM12 17v4M7 21h10M7 9q5-4 10 0M10 12q2-2 4 0',
   focus:
     'M3 10V5a2 2 0 0 1 2-2h5m4 0h5a2 2 0 0 1 2 2v5m0 4v5a2 2 0 0 1-2 2h-5m-4 0H5a2 2 0 0 1-2-2v-5M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
   paint: 'M3 3h18v7H3zM18 10v4h-6v3M10 17h4v5h-4z',
@@ -140,7 +143,8 @@ export function OfficeView({
   selected,
   links,
   portrait,
-  onSelect,
+  onSelect: selectMember,
+  observer, manage, handoffs, reports,
   onChat,
   onTasks,
   t,
@@ -217,13 +221,16 @@ export function OfficeView({
   }
   const grid = useMemo(() => plan(width, height, visible.length), [width, height, visible.length])
   const scale = Math.min(width / grid.w, height / grid.h)
-  const canMove = !editing && !(three && close)
+  const live = useLive(t,members,selected,selectMember,{observer,manage,handoffs,reports},paused,!!editing)
+  const onSelect = live.pin
+  const canMove = !observer && !editing && !(three && close)
   const placement = usePlacement(
     visible,
     JSON.stringify([three ? width / height < 1.12 : grid.w, three, visible.map((m) => m.id)]),
     canMove,
     selected,
     onSelect,
+    !!observer,
   )
   const view: View = {
     room: look.room,
@@ -283,6 +290,7 @@ export function OfficeView({
       aria-label={t('office')}
       data-expanded={expanded || undefined}
       data-night={night || undefined}
+      data-viewer={observer ? true : undefined}
     >
       <header>
         <div className="rt-bay-count">
@@ -334,6 +342,8 @@ export function OfficeView({
           {attention} <span>{t('officePending')}</span>
         </button>
         <div className="rt-bay-tools">
+          {!editing && <button type="button" aria-pressed={live.open==='feed'} title={t('liveFeed')} aria-label={t('liveFeed')} onClick={()=>live.panel('feed')}><Glyph name="waves"/><span>{t('liveFeed')}</span></button>}
+          {!editing && manage && <button type="button" aria-pressed={live.open==='share'} title={t('liveObserve')} aria-label={t('liveObserve')} onClick={()=>live.panel('share')}><Glyph name="screen"/><span>{t('liveObserve')}</span></button>}
           {member && three && (
             <button
               type="button"
@@ -415,6 +425,7 @@ export function OfficeView({
           </button>
         </div>
       )}
+      <div className="rt-live-body">
       <div className="rt-bay-view" ref={viewport} data-3d={three || undefined} data-room={look.room}>
         <div
           className="rt-bay-room"
@@ -432,7 +443,7 @@ export function OfficeView({
               view={view}
               width={width}
               height={height}
-              paused={paused}
+              paused={paused || !!observer?.offline}
               close={close}
               labels={labels}
               picker={placement.picker}
@@ -442,7 +453,7 @@ export function OfficeView({
               onModelFailures={setModelFailures}
             />
           ) : (
-            <Scene grid={grid} paused={paused} view={view} labels={labels} picker={placement.picker} />
+            <Scene grid={grid} paused={paused || !!observer?.offline} view={view} labels={labels} picker={placement.picker} />
           )}
           <div className="rt-bay-labels" ref={labels}>
             {visible.map((m, i) => {
@@ -484,6 +495,8 @@ export function OfficeView({
               )
             })}
           </div>
+          {live.bubble && <Speech key={live.bubble.seq} note={live.bubble} labels={labels}
+            name={members.find(m=>m.id===live.bubble?.from)?.name??''} t={t} close={three&&close} three={three}/>}
           <div ref={placement.marker} hidden className="rt-bay-drop" aria-hidden="true">
             <span>{t('officeNoDrop')}</span>
           </div>
@@ -522,6 +535,9 @@ export function OfficeView({
           )}
         </div>
       </div>
+      {live.drawer}
+      </div>
+      {observer && <div className="rt-view-roster">{members.map(m=><button key={m.id} aria-pressed={m.id===member?.id} type="button" onClick={()=>onSelect(m.id)}>{m.name}<small>{details(m)}</small></button>)}</div>}
       {member && !editing && (
         <footer>
           {three && member.art && sheets.has(member.id) ? (
@@ -580,7 +596,7 @@ export function OfficeView({
               </div>
             )
           )}
-          {icon('board', t('teamPanel'), () => {
+          {observer ? <small className="rt-live-readonly">{t('liveView')}</small> : <>{icon('board', t('teamPanel'), () => {
             setExpanded(false)
             onTasks()
           })}
@@ -593,7 +609,7 @@ export function OfficeView({
           >
             <Glyph name="chat" />
             <span>{t('officeChat')}</span>
-          </button>
+          </button></>}
         </footer>
       )}
     </section>

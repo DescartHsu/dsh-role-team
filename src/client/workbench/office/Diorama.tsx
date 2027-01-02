@@ -271,6 +271,11 @@ export function Diorama({
             .project(camera)
           const button = nodes[i] as HTMLElement | undefined
           if (!button || !point) return
+          if (button.parentElement?.nextElementSibling?.classList.contains('rt-live-bubble')) {
+            const head = floor.anchors.get(a.id)!.clone().add(new T.Vector3(0,2.12,0)).project(camera)
+            button.dataset.headX = String(Math.round((1+head.x)*width/2))
+            button.dataset.headY = String(Math.round((1-head.y)*height/2))
+          }
           button.toggleAttribute('data-compact', compact)
           button.hidden = close
             ? a.id !== view.selected

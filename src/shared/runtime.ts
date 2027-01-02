@@ -1,3 +1,4 @@
+import { officeReport, officeRequest, officeResponse } from './office-live.js'
 import { request as backupRequest, response as backupResponse } from './backup.js'
 import { federationMethods } from './federation-rpc.js'
 import { maxParts, maxTransfers, partLength, transferLength } from './office-model.js'
@@ -103,6 +104,8 @@ export const runtimeMethods = {
   updateLeaderPolicy: [run.extend({ policy: validLeaderPolicy }), indexRecords.team_runs],
   getTeamBrief: [run, teamBrief.nullable()],
   saveTeamBrief: [run.extend({ text: z.string().max(BRIEF_RAW_LIMIT, `Team brief exceeds ${BRIEF_RAW_LIMIT} raw characters. Keep long logs in a workspace file and link to it.`), expectedHash: hash.nullable() }), briefSaveResult],
+  officeReports: [run, z.array(officeReport)],
+  officeLive: [officeRequest, officeResponse],
   getTeam: [run, team.extend({ office: indexRecords.team_offices.optional(), engine: z.enum(['native-tree-v1', 'federated-roots-v1']).optional(), capabilities: z.strictObject({ schedules: z.boolean() }).optional(), formalSessionIds: z.array(id).optional() })],
   stageOfficeModel: [run.extend({
     seatId: id, part: z.int().min(0).lt(maxTransfers), ticket: id.optional(), data: modelPart,

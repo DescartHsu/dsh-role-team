@@ -97,6 +97,13 @@ export function TeamOffice({
   return (
     <OfficeView
       t={t}
+      reports={running ? ()=>call('officeReports',{runId}) : undefined}
+      manage={running ? command=>call('officeLive',{runId,command}) : undefined}
+      handoffs={delegations.map(d=>({
+        from: d.settledBuffered?d.toSeatId:d.fromSeatId,
+        to: d.settledBuffered?d.fromSeatId:d.toSeatId,
+        report:d.settledBuffered, id:d.delegationId, summary:d.summary,
+      }))}
       members={members}
       selected={target}
       links={links}
